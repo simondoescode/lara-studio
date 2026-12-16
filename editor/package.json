@@ -1,5 +1,5 @@
 {
-    "name": "larapaper-preview-editor",
+    "name": "lara-studio-editor",
     "private": true,
     "scripts": {
         "build": "esbuild index.jsx --bundle --minify --jsx=automatic --loader:.woff2=dataurl --loader:.woff=dataurl --outfile=dist/app.js && node build-eink.mjs",

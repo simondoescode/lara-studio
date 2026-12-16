@@ -1,6 +1,6 @@
 {
-    "name": "simondoescode/larapaper-plugins",
-    "description": "LaraPaper plugin templates and local display preview.",
+    "name": "simondoescode/lara-studio",
+    "description": "Lara Studio: plugin templates and local display preview for LaraPaper.",
     "require": {
         "php": "^8.4",
         "ext-mbstring": "*",

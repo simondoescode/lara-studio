@@ -1,8 +1,10 @@
-# LaraPaper Studio
+# Lara Studio
 
 Licensed under the GNU General Public License v3.0 only. See [LICENSE](LICENSE).
 
-**v1.0 release candidate** · [Open the editor](https://simondoescode.github.io/larapaper-plugins/) · [Getting started](docs/getting-started.md) · [Changelog](CHANGELOG.md)
+Lara Studio is an independent project. It is not affiliated with or endorsed by LaraPaper or TRMNL; those names are used only to describe compatibility.
+
+**v1.0 release candidate** · [Open the editor](https://simondoescode.github.io/lara-studio/) · [Getting started](docs/getting-started.md) · [Changelog](CHANGELOG.md)
 
 A browser-first development workspace for LaraPaper Blade plugins. The original family calendar, Google Photos and Home Assistant plugins remain included alongside two new self-contained example recipes.
 
@@ -10,7 +12,7 @@ Blade templates for a rolling family calendar, Google Photos, and Home Assistant
 
 ## Hosted editor
 
-GitHub Pages can serve the editor as an installable web app. Select **GitHub Actions** under the repository’s **Settings → Pages**, then run the **LaraPaper preview on Pages** workflow on `main`. The hosted editor runs PHP 8.4 and Laravel Blade in a browser worker, using bundled sample data and all four TRMNL layouts.
+GitHub Pages can serve the editor as an installable web app. Select **GitHub Actions** under the repository’s **Settings → Pages**, then run the **Lara Studio on Pages** workflow on `main`. The hosted editor runs PHP 8.4 and Laravel Blade in a browser worker, using bundled sample data and all four TRMNL layouts.
 
 The first visit downloads the PHP runtime and starter plugins. After the offline cache is ready, the app and bundled sample images work without an internet connection. A recipe that references an external image still needs a connection to fetch it.
 
@@ -179,7 +181,7 @@ Display settings groups device, orientation, depth and overflow controls; fixtur
 
 ### Studio workbench
 
-LaraPaper Studio introduces Paper Light and Midnight Ink, a compact activity rail and file explorer, a status bar, saved layout preferences, focus modes and dedicated mobile Files / Code / Preview navigation. See the [Studio design system](docs/studio-design-system.md) for the design tokens and subsequent workbench iterations.
+Lara Studio introduces Paper Light and Midnight Ink, a compact activity rail and file explorer, a status bar, saved layout preferences, focus modes and dedicated mobile Files / Code / Preview navigation. See the [Studio design system](docs/studio-design-system.md) for the design tokens and subsequent workbench iterations.
 
 Studio file tabs now span plugins and restore per workspace, with independent plugin/fixture folder expansion, breadcrumbs and duplicate filename disambiguation. Closing a tab does not discard its draft.
 

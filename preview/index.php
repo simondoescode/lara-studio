@@ -274,7 +274,7 @@ header('Cache-Control: no-cache');
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>LaraPaper Studio</title>
+    <title>Lara Studio</title>
     <?php if ($hasEditorAssets): ?>
         <?php $styleVersion = filemtime($editorDirectory . '/app.css'); ?>
         <link rel="stylesheet" href="?asset=app.css&amp;v=<?= $styleVersion ?>">
@@ -284,11 +284,11 @@ header('Cache-Control: no-cache');
     <?php if ($hasEditorAssets): ?>
         <?php $scriptVersion = filemtime($editorDirectory . '/app.js'); ?>
         <div id="root"></div>
-        <noscript><p>Enable JavaScript to use the LaraPaper editor.</p></noscript>
+        <noscript><p>Enable JavaScript to use Lara Studio.</p></noscript>
         <script src="?asset=app.js&amp;v=<?= $scriptVersion ?>" defer></script>
     <?php else: ?>
         <main>
-            <h1>LaraPaper preview</h1>
+            <h1>Lara Studio</h1>
             <p>The editor needs a new build. Run <code>npm ci --prefix editor</code> followed by
                 <code>npm run build --prefix editor</code>, or open the hosted app.</p>
         </main>

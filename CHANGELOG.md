@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Renamed the project to Lara Studio. The repository is now `simondoescode/lara-studio` and the hosted editor has moved to https://simondoescode.github.io/lara-studio/.
+- On first visit to the new address, the hosted editor copies saved workspaces, drafts, history, assets and visual test baselines from the old `/larapaper-plugins/` address in the same browser. Existing data at the new address is never overwritten.
+
 ## 1.0.0 — release candidate
 
 The first planned public editor release. The v1.0 tag and production release are gated on passing CI and hosted smoke testing.
