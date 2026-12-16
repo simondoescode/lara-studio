@@ -1,4 +1,4 @@
-export const studioName='LaraPaper Studio';
+export const studioName='Lara Studio';
 export const layoutKey='larapaper-studio-layout-v1';
 export const defaults={share:50,focus:'workbench',density:'compact'};
 export function studioLayout(value){

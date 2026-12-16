@@ -19,7 +19,7 @@ if(screenshotDir)fs.mkdirSync(screenshotDir,{recursive:true});
         await page.getByRole('heading',{name:'Build better e-ink plugins'}).waitFor();
         await page.getByRole('button',{name:/Energy dashboard.*static energy/i}).click();
         await page.frameLocator('.screen iframe').first().getByText('Energy overview',{exact:true}).waitFor({timeout:90000});
-        assert.ok((await page.title()).includes('LaraPaper Studio'));
+        assert.ok((await page.title()).includes('Lara Studio'));
         await page.getByRole('button',{name:'Display settings'}).click();
         await page.getByText('Device and diagnostics',{exact:true}).waitFor();
         await page.keyboard.press('Escape');

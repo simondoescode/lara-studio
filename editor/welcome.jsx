@@ -17,7 +17,7 @@ export function Welcome({catalog,canManage,isHosted,onOpenPlugin,onCreate,onClos
     const [importing,setImporting]=useState(false),[error,setError]=useState('');
     async function install(example){setImporting(true);setError('');try{await onImportExample(example.key);onClose();}catch(e){setError(e.message);}finally{setImporting(false);}}
     return <Dialog open fullWidth maxWidth="sm" onClose={onClose} aria-labelledby="welcome-title">
-        <DialogTitle id="welcome-title"><Typography variant="overline" color="text.secondary">LaraPaper Studio · v{version}</Typography><Typography variant="h5" component="span" display="block" fontWeight={600}>Build better e-ink plugins</Typography></DialogTitle>
+        <DialogTitle id="welcome-title"><Typography variant="overline" color="text.secondary">Lara Studio · v{version}</Typography><Typography variant="h5" component="span" display="block" fontWeight={600}>Build better e-ink plugins</Typography></DialogTitle>
         <DialogContent><Stack spacing={2}>
             <Typography variant="body2" color="text.secondary">A browser-based development workspace for LaraPaper Blade plugins. No Docker or server connection is needed for the hosted editor.</Typography>
             <Stack direction="row" spacing={0.5} aria-label={'Step '+(step+1)+' of '+guide.length}>{guide.map((g,i)=><Box key={g.title} sx={{height:4,flex:1,borderRadius:1,bgcolor:i<=step?'primary.main':'action.disabledBackground'}}/>)}</Stack>
@@ -34,7 +34,7 @@ export function Welcome({catalog,canManage,isHosted,onOpenPlugin,onCreate,onClos
                 {error&&<Alert severity="error">{error}</Alert>}
             </Stack>}
             <Alert severity="info">{isHosted?'Browser workspaces and drafts are stored locally. Keep ZIP backups; clearing site data can erase your work.':'Local preview saves change the selected checkout files. Keep backups and only open trusted recipes.'} Only import trusted Blade and transform code.</Alert>
-            <Button component="a" href="https://github.com/simondoescode/larapaper-plugins/blob/main/docs/getting-started.md" target="_blank" rel="noreferrer" startIcon={<BookOpen size={16}/>}>Read the getting-started guide</Button>
+            <Button component="a" href="https://github.com/simondoescode/lara-studio/blob/main/docs/getting-started.md" target="_blank" rel="noreferrer" startIcon={<BookOpen size={16}/>}>Read the getting-started guide</Button>
         </Stack></DialogContent>
         <DialogActions sx={{flexWrap:'wrap',gap:0.5}}>
             <Button onClick={onClose}>Skip</Button>

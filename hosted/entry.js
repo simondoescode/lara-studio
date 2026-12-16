@@ -1,6 +1,7 @@
 import { readDrafts, writeDrafts, readFolders, writeFolders, readHistory, updateHistory } from './store.js';
 import { describeFolder } from './folders.js';
 import { reloadApp } from './reload.js';
+import { migrateFromPreviousPath } from './migrate.js';
 
 const folderKey = 'larapaper-folder:' + new URL('./', import.meta.url).pathname;
 const canOpenFolder = typeof window.showDirectoryPicker === 'function';
@@ -99,6 +100,7 @@ function request(url, options = {}) {
     });
 }
 
+await migrateFromPreviousPath();
 await restoreFolder();
 const draftScope = activeFolder ? 'drafts:' + activeFolder.id : 'drafts';
 globalThis.larapaperHosted = {

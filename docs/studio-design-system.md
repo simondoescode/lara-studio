@@ -1,4 +1,4 @@
-# LaraPaper Studio design system
+# Lara Studio design system
 
 Studio combines an IDE-like workbench with restrained e-ink character. Prefer thin dividers, compact controls, direct navigation and physical-looking display frames. No gradients, decorative cards or unnecessary motion.
 

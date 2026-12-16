@@ -303,7 +303,7 @@ function App() {
                     <Button className="studio-command" color="inherit" size="small" aria-label="Command palette" title="Ctrl/⌘+K" onClick={()=>setTool('commands')} startIcon={<Search size={16}/>} sx={{minWidth:32}}><span>Search or run a command</span><kbd>Ctrl K</kbd></Button>
                     {!narrow&&view&&<LayoutControls focus={focus} onChange={setFocus}/>}
 
-                    <Button size="small" aria-label="Help and getting started" title={'LaraPaper Studio v'+version} onClick={()=>setWelcome(true)} sx={{minWidth:32}}><CircleHelp size={18}/></Button>
+                    <Button size="small" aria-label="Help and getting started" title={'Lara Studio v'+version} onClick={()=>setWelcome(true)} sx={{minWidth:32}}><CircleHelp size={18}/></Button>
                     {isHosted && <WorkspaceMenu model={model} />}
                 </Toolbar>
                 {loading && <LinearProgress aria-label="Loading plugin files" sx={{ position: 'absolute', inset: 'auto 0 0' }} />}

@@ -1,10 +1,10 @@
-# Getting started with LaraPaper Plugin Editor
+# Getting started with Lara Studio
 
 The editor is a browser-first workspace for **Blade** plugins. It runs a local PHP/Blade runtime in the hosted PWA and does not require Docker or access to your LaraPaper server.
 
 ## Build your first plugin
 
-1. Open the hosted editor at [GitHub Pages](https://simondoescode.github.io/larapaper-plugins/).
+1. Open the hosted editor at [GitHub Pages](https://simondoescode.github.io/lara-studio/).
 2. Open **Example Daily Brief** or **Example Energy Dashboard** from the sidebar, or use **New plugin** to create a starter.
 3. Open **Sample JSON** and change a value. The display updates from the draft.
 4. Edit **Blade** and use **Components**, **Data explorer** or **Assets**. Shared styles and markup belong in **Shared**.
@@ -29,7 +29,7 @@ The editor is a browser-first workspace for **Blade** plugins. It runs a local P
 
 ## Example recipes
 
-Daily brief demonstrates shared styles, arrays, empty states and size-aware layout. Energy dashboard demonstrates nested metrics, bar charts and missing data. All data is fictional and neither example needs API credentials. Existing workspaces are not overwritten: use Help → Import Daily brief / Energy dashboard to add missing examples, or download [Daily brief](https://simondoescode.github.io/larapaper-plugins/examples/example-daily-brief.zip) and [Energy dashboard](https://simondoescode.github.io/larapaper-plugins/examples/example-energy-dashboard.zip) and import their ZIPs.
+Daily brief demonstrates shared styles, arrays, empty states and size-aware layout. Energy dashboard demonstrates nested metrics, bar charts and missing data. All data is fictional and neither example needs API credentials. Existing workspaces are not overwritten: use Help → Import Daily brief / Energy dashboard to add missing examples, or download [Daily brief](https://simondoescode.github.io/lara-studio/examples/example-daily-brief.zip) and [Energy dashboard](https://simondoescode.github.io/lara-studio/examples/example-energy-dashboard.zip) and import their ZIPs.
 
 ## Troubleshooting
 

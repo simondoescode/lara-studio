@@ -1,4 +1,4 @@
-name: LaraPaper preview on Pages
+name: Lara Studio on Pages
 
 on:
   pull_request:
@@ -37,16 +37,16 @@ jobs:
       - run: npm ci --prefix hosted && npm test --prefix hosted && npm run build --prefix hosted
       - name: Smoke test production PWA
         run: |
-          npm install --prefix "$RUNNER_TEMP/larapaper-smoke" --no-save --no-audit playwright@1.62.1
-          "$RUNNER_TEMP/larapaper-smoke/node_modules/.bin/playwright" install --with-deps chromium
+          npm install --prefix "$RUNNER_TEMP/lara-studio-smoke" --no-save --no-audit playwright@1.62.1
+          "$RUNNER_TEMP/lara-studio-smoke/node_modules/.bin/playwright" install --with-deps chromium
           python -m http.server 8080 --bind 127.0.0.1 --directory hosted/dist &
           SERVER_PID=$!
           trap 'kill "$SERVER_PID" || true' EXIT
           for attempt in $(seq 1 30); do curl -fsS http://127.0.0.1:8080/ >/dev/null && break; sleep 1; done
           smoke_status=0
           parity_status=0
-          NODE_PATH="$RUNNER_TEMP/larapaper-smoke/node_modules" STUDIO_SCREENSHOTS="$RUNNER_TEMP/studio-screenshots" node scripts/smoke-hosted.cjs || smoke_status=$?
-          NODE_PATH="$RUNNER_TEMP/larapaper-smoke/node_modules" FRAMEWORK_PARITY_DIR="$RUNNER_TEMP/framework-parity" IMAGEMAGICK_BIN=$(command -v magick || command -v convert) node scripts/framework-parity.cjs || parity_status=$?
+          NODE_PATH="$RUNNER_TEMP/lara-studio-smoke/node_modules" STUDIO_SCREENSHOTS="$RUNNER_TEMP/studio-screenshots" node scripts/smoke-hosted.cjs || smoke_status=$?
+          NODE_PATH="$RUNNER_TEMP/lara-studio-smoke/node_modules" FRAMEWORK_PARITY_DIR="$RUNNER_TEMP/framework-parity" IMAGEMAGICK_BIN=$(command -v magick || command -v convert) node scripts/framework-parity.cjs || parity_status=$?
           test "$smoke_status" -eq 0 && test "$parity_status" -eq 0
       - uses: actions/upload-artifact@v4
         if: always()
