@@ -9,7 +9,7 @@ import {measureFramework} from './framework-measure';
 import {frameworkLabel} from './framework.mjs';
 import {slotDimensions} from './display-profiles.mjs';
 
-export function PluginValidation({ view, drafts, settings, fixture, transform, profile, frameworkContext, previewData }) {
+export function PluginValidation({ view, drafts, settings, fixture, transform, profile, frameworkContext, previewData, onValidated }) {
     const [results,setResults] = useState([]);
     const [busy,setBusy] = useState(false);
     const active = useRef(null);
@@ -44,6 +44,7 @@ export function PluginValidation({ view, drafts, settings, fixture, transform, p
                 } catch(error) { add({severity:'error',label:layout.label,message:error.message}); }
             }
             if (signal.aborted) return;
+            onValidated?.();
             try {
                 const response = await previewRequest(route({plugins:'1'}),{method:'POST',signal,headers:{'Content-Type':'application/json'},
                     body:JSON.stringify({action:'export',plugin:view.plugin,state:view.sample.split('/')[1]})});

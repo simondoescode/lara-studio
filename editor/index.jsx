@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
-import { Plus, RefreshCw, Search, Command, CircleHelp } from 'lucide-react';
+import { RefreshCw, Search, CircleHelp, Download, Github } from 'lucide-react';
 import {
     Alert, AppBar, Box, Button, CircularProgress, CssBaseline, LinearProgress, Stack, Toolbar, Typography, useMediaQuery,
 } from '@mui/material';
@@ -12,12 +12,16 @@ import { DeveloperPanel } from './developer-panel';
 import { deviceProfile } from './display-profiles.mjs';
 import { shortcutAction, adjacentFile, panelKey, panelLayout, appendRenderOutput, studioLayout, layoutKey, fileTabKey, restoreFileTabs, reconcileFileTabs, rememberFileTab, currentFile, closeFileTab } from './studio.mjs';
 import { createTheme, ThemeProvider, useColorScheme } from '@mui/material/styles';
-import { PluginBadge, PluginDialog, PluginSidebar, SidebarToggle, WorkspaceMenu } from './plugins';
+import { ImportDialog, PluginDialog, PluginSidebar, SidebarToggle, WorkspaceMenu } from './plugins';
 import { SourcePane } from './source-pane';
 import { PreviewPane } from './preview-pane';
 import { CommandPalette, GlobalSearch, AssetManager } from './productivity';
 import { ComponentLibrary, DataExplorer } from './authoring';
 import { Welcome } from './welcome';
+import { OpenRepository } from './open-repository';
+import { Checklist } from './checklist';
+import { DropImport, Toast } from './feedback';
+import { checklistKey, completeStep, importSummary, restoreChecklist, shareAddress, sourceLabel } from './onboarding.mjs';
 import { onboardingKey, version } from './release.mjs';
 
 import { Divider } from './ui';
@@ -30,6 +34,7 @@ import '@fontsource/roboto/latin-700.css';
 import './editor.css';
 
 const query = new URLSearchParams(window.location.search);
+const linkedRepository = isHosted ? query.get('repo') : null;
 const themeKey = 'larapaper-theme';
 const sidebarKey = 'larapaper-plugins-sidebar';
 const theme = createTheme({
@@ -137,8 +142,69 @@ function App() {
     function selectBuildTool(name){setBuildTool(name);setVisitedTools(old=>({...old,[name]:true}));setInsertNotice('');}
     function selectSidebar(name){if(sidebarOpen&&sidebarView===name)toggleSidebar();else openSidebar(name);}
     function insertSnippet(value){if(loading||!bladeSelected||insertTarget.current?.id!==activeFile.id||!insertTarget.current.insert(value)){setInsertNotice('Open an editable Blade file and exit diff mode before inserting.');return;}setInsertNotice('Inserted into '+activeFile.name+' · unsaved draft');if(!docked){setMobileOpen(false);setMobileView('code');}if(focus==='preview')setFocus('workbench');}
-    const [welcome,setWelcome]=useState(()=>storage(onboardingKey)!=='seen');
+    const [returning]=useState(()=>storage(onboardingKey)==='seen');
+    const [welcome,setWelcome]=useState(()=>!returning&&!linkedRepository);
     function closeWelcome(){remember(onboardingKey,'seen');setWelcome(false);}
+    const [renderMode,setRenderMode]=useState('html');
+    // null is closed; a string is open with that address already filled in.
+    const [repository,setRepository]=useState(linkedRepository);
+    const [importing,setImporting]=useState(false);
+    const [toast,setToast]=useState(null);
+    const notify=(message,action)=>setToast({id:Date.now(),message,action});
+    const [checklist,setChecklist]=useState(()=>restoreChecklist(storage(checklistKey),returning));
+    useEffect(()=>remember(checklistKey,JSON.stringify(checklist)),[checklist]);
+    const complete=useCallback(id=>setChecklist(old=>completeStep(old,id)),[]);
+    const editedData=Object.keys(model.drafts).some(id=>id.includes('/fixtures/'));
+    useEffect(()=>{if(editedData)complete('edit');},[editedData]);
+    useEffect(()=>{if(compare)complete('layouts');},[compare]);
+    useEffect(()=>{if(renderMode==='eink'||renderMode==='comparison')complete('eink');},[renderMode]);
+    const canImport=isHosted&&Boolean(workspace?.canManage)&&!hosted.activeFolder?.single;
+    useEffect(()=>{if(workspace&&repository!==null&&!canImport){setRepository(null);notify('Open a browser workspace or a folder of plugins to add this repository.');}},[Boolean(workspace),repository,canImport]);
+    function openRepository(address=''){
+        if(!canImport){notify('Open a browser workspace or a folder of plugins to add more.');return;}
+        closeWelcome();setImporting(false);setRepository(address);
+    }
+    function openImport(){closeWelcome();setImporting(true);}
+    function finishImport(imported){
+        remember(onboardingKey,'seen');
+        setRepository(null);setImporting(false);
+        chooseTab('blade');
+        if(narrow)setMobileView('preview');
+        const {message,needsData}=importSummary(imported);
+        notify(message,needsData?{label:'Add data',run:()=>chooseTab('data')}:undefined);
+    }
+    async function dropImport(file){
+        if(!/\.zip$/i.test(file.name)){notify('Drop a ZIP file to import a plugin.');return;}
+        notify('Importing '+file.name+'…');
+        try{finishImport(await model.importZip(file));closeWelcome();}catch(error){notify(error.message);}
+    }
+    async function saveEverything(){
+        if(!Object.keys(model.drafts).length)return;
+        try{
+            const {saved,failed}=await model.saveAll();
+            notify(failed.length?'Saved '+saved+'. Could not save '+failed.join(', ')+'.':'Saved '+saved+' file'+(saved===1?'':'s')+'.');
+        }catch(error){notify(error.message);}
+    }
+    async function shareSource(source){
+        const link=shareAddress(source,window.location.href);
+        try{await navigator.clipboard.writeText(link);notify('Share link copied.');}catch{notify(link);}
+    }
+    async function reloadApp(){try{await model.reloadApp();}catch(error){notify(error.message);}}
+    function finishOperation(mode,name){
+        const done={create:'Created ',rename:'Renamed to ',duplicate:'Created ',delete:'Deleted ',export:'Exported '}[mode];
+        if(done)notify(done+name+'.');
+        if(mode==='export')complete('export');
+    }
+    function runStep(id){
+        if(!view)return;
+        if(!docked)setMobileOpen(false);
+        if(id==='edit')chooseTab('data');
+        else if(id==='layouts'||id==='eink'){
+            if(id==='layouts')setCompare(true);else setRenderMode('eink');
+            if(narrow)setMobileView('preview');else if(focus==='code')setFocus('workbench');
+        }else if(id==='validate')openDeveloper('problems');
+        else manage('export',active);
+    }
     useEffect(()=>{if(workspace&&!loading)setOpenTabs(old=>rememberFileTab(reconcileFileTabs(old,catalog),currentFile(view,tab,selectedFile)));},[workspace,tab,selectedFile,loading]);
     useEffect(()=>{if(workspace&&!loading)remember(tabsKey,JSON.stringify(visibleTabs.map(({id,sample,size})=>({id,sample,size}))));},[openTabs,workspace,loading,tabsKey]);
     const selectedSource=view?.sections.find(s=>s.key===tab)?.files.find(f=>f.id===activeFile?.id);
@@ -148,14 +214,15 @@ function App() {
         setMobileOpen(false);setMobileView('preview');
     }
     shortcutHandler.current=e=>{
-        if(tool||welcome||operation||document.activeElement?.closest('[role="dialog"],[role="menu"]'))return;
+        if(tool||welcome||operation||repository!==null||importing||document.activeElement?.closest('[role="dialog"],[role="menu"]'))return;
         const action=shortcutAction(e);if(!action)return;
-        if(['save','panel','previous','next'].includes(action)&&!view)return;
+        if(['save','save-all','panel','previous','next'].includes(action)&&!view)return;
         e.preventDefault();
         if(action==='commands'||action==='files')setTool(action);
         else if(action==='search')openSidebar('search');
         else if(action==='sidebar')toggleSidebar();
         else if(action==='panel')setPanel(old=>({...old,open:!old.open}));
+        else if(action==='save-all')saveEverything();
         else if(action==='save'){if(!loading&&selectedSource?.writable&&model.drafts[selectedSource.id]&&!model.saves[selectedSource.id]?.pending&&!model.saves[selectedSource.id]?.conflict)model.save(selectedSource);}
         else {const next=adjacentFile(visibleTabs,activeFile?.id,action==='previous'?-1:1);if(next)openWorkspaceTab(next);}
     };
@@ -231,6 +298,10 @@ function App() {
         changeView(view.sample, size);
     }
 
+    function showChecklist(){
+        setChecklist(old=>({done:old.done.length===5?[]:old.done,hidden:false}));
+        closeWelcome();openSidebar('explorer');
+    }
     function manage(mode, plugin, fixtureContent) {
         setOperation({ mode, plugin, fixtureContent });
     }
@@ -252,7 +323,13 @@ function App() {
         {id:'studio-settings',label:'Studio settings',run:()=>setTool('settings')},
         {id:'quick-open',label:'Quick open file',hint:'Ctrl/⌘+P',run:()=>setTool('files')},
         {id:'reset-layout',label:'Reset workspace layout',run:resetLayout},
-        {id:'help',label:'Getting started and help',run:()=>setWelcome(true)},
+        {id:'help',label:'Start screen and help',keywords:'getting started welcome examples',run:()=>setWelcome(true)},
+        {id:'repository',label:'Open from GitHub',keywords:'repo import clone',disabled:!canImport,run:()=>openRepository()},
+        {id:'import',label:'Import ZIP',disabled:!canImport,run:openImport},
+        {id:'export',label:'Export plugin ZIP',disabled:!view,run:()=>manage('export',active)},
+        {id:'save-all',label:'Save all files',hint:'Ctrl/⌘+Shift+S',disabled:!Object.keys(model.drafts).length,run:saveEverything},
+        {id:'checklist',label:'Show the first-plugin checklist',disabled:!view,run:showChecklist},
+        ...(isHosted?[{id:'reload-app',label:'Reload app',run:reloadApp}]:[]),
         {id:'workbench',label:'Layout: Workbench',run:()=>setFocus('workbench')},
         {id:'code-only',label:'Layout: Code only',run:()=>{setFocus('code');setMobileView('code');}},
         {id:'preview-only',label:'Layout: Display only',run:()=>{setFocus('preview');setMobileView('preview');}},
@@ -281,7 +358,8 @@ function App() {
     return <Box className={'app-shell studio-shell density-'+density}>
         <ActivityRail open={sidebarOpen} activeView={sidebarView} onExplorer={()=>selectSidebar('explorer')} onSearch={()=>selectSidebar('search')} onBuild={()=>selectSidebar('build')} onTheme={()=>setMode(dark?'light':'dark')} dark={dark} hasView={Boolean(view)} onSettings={()=>setTool('settings')}/>
         <PluginSidebar docked={docked} open={sidebarOpen} onClose={() => setMobileOpen(false)} onToggle={toggleSidebar}
-            dark={dark} onToggleTheme={() => setMode(dark ? 'light' : 'dark')} catalog={catalog}
+            catalog={catalog} sources={model.sources} onRepository={canImport?openRepository:undefined} onImport={canImport?openImport:undefined} onShare={shareSource}
+            footer={view&&!checklist.hidden&&<Checklist state={checklist} onStep={runStep} onHide={()=>setChecklist(old=>({...old,hidden:true}))}/>}
             active={view?.plugin} canManage={workspace?.canManage} drafts={model.drafts}
             sidebarView={sidebarView} onSelectView={openSidebar} buildTool={buildTool} onSelectBuildTool={selectBuildTool} hasView={Boolean(view)} toolContent={<>
                 {visitedTools.search&&<Box hidden={sidebarView!=='search'}><GlobalSearch embedded active={sidebarOpen&&sidebarView==='search'} model={model} onOpen={openSearchResult}/></Box>}
@@ -289,28 +367,30 @@ function App() {
                 {view&&visitedTools.assets&&<Box hidden={sidebarView!=='build'||buildTool!=='assets'}><AssetManager key={view.plugin} embedded plugin={view.plugin} canInsert={bladeSelected&&!loading} onInsert={insertSnippet}/></Box>}
                 {view&&visitedTools.components&&<Box hidden={sidebarView!=='build'||buildTool!=='components'}><ComponentLibrary embedded frameworkContext={frameworkContext} profile={profile} layout={view.size} canInsert={bladeSelected&&!loading} onInsert={insertSnippet}/></Box>}
                 {view&&visitedTools.data&&<Box hidden={sidebarView!=='build'||buildTool!=='data'}><DataExplorer key={view.sample} embedded fixture={fixtureText} previewData={testPayload??applied} canInsert={bladeSelected&&!loading} onInsert={insertSnippet}/></Box>}
-            </>} view={view} activeFile={activeFile?.id} activeSection={tab} onOpenFile={openExplorerFile} onOpen={openPlugin} onManage={manage} onReload={isHosted ? model.reloadApp : undefined} />
+            </>} view={view} activeFile={activeFile?.id} activeSection={tab} onOpenFile={openExplorerFile} onOpen={openPlugin} onManage={manage} />
         <Box component="main" className="workspace-body">
             <AppBar position="static" color="inherit" elevation={0}
                 sx={{ position: 'relative', bgcolor: 'background.paper', borderBottom: 1, borderColor: 'divider' }}>
                 <Toolbar variant="dense" disableGutters sx={{ minHeight: 40, px: {xs:0.75,sm:1}, gap: {xs:0.25,sm:0.75} }}>
                     {narrow && <><SidebarToggle open={mobileOpen} onClick={toggleSidebar}/><StudioMark size={24}/></>}
-                    <Typography className="studio-workspace-title" variant="h6" component="h1" fontWeight={600} noWrap sx={{minWidth:0,flexShrink:1,fontSize:'0.875rem'}}>
+                    <Typography className="studio-workspace-title" variant="h6" component="h1" noWrap sx={{fontWeight:600,minWidth:0,flexShrink:1,fontSize:'0.875rem'}}>
                         {active?.label ?? 'Plugins'}
                     </Typography>
+                    {!narrow&&hosted?.github&&model.sources[view?.plugin]&&<Button size="small" color="inherit" component="a" className="studio-source-link" href={hosted.github.url(model.sources[view.plugin])} target="_blank" rel="noreferrer" startIcon={<Github size={14} aria-hidden="true"/>}>{sourceLabel(model.sources[view.plugin])}</Button>}
                     {hosted?.activeFolder && <Typography variant="caption" color="text.secondary" noWrap>Local folder</Typography>}
                     <Box sx={{flex:1}}/>
                     <Button className="studio-command" color="inherit" size="small" aria-label="Command palette" title="Ctrl/⌘+K" onClick={()=>setTool('commands')} startIcon={<Search size={16}/>} sx={{minWidth:32}}><span>Search or run a command</span><kbd>Ctrl K</kbd></Button>
                     {!narrow&&view&&<LayoutControls focus={focus} onChange={setFocus}/>}
 
-                    <Button size="small" aria-label="Help and getting started" title={'Lara Studio v'+version} onClick={()=>setWelcome(true)} sx={{minWidth:32}}><CircleHelp size={18}/></Button>
-                    {isHosted && <WorkspaceMenu model={model} />}
+                    {view&&<Button size="small" variant="outlined" aria-label="Export plugin" title="Export recipe ZIP" onClick={()=>manage('export',active)} startIcon={narrow?undefined:<Download size={16}/>} sx={{minWidth:32,px:{xs:0.75,sm:1.25}}}>{narrow?<Download size={16}/>:'Export'}</Button>}
+                    {(!narrow||!isHosted)&&<Button size="small" color="inherit" aria-label="Help and getting started" title={'Start screen · Lara Studio v'+version} onClick={()=>setWelcome(true)} sx={{minWidth:32}}><CircleHelp size={18}/></Button>}
+                    {isHosted && <WorkspaceMenu model={model} onRepository={()=>openRepository()} onImport={openImport} onSaveAll={saveEverything} onSettings={()=>setTool('settings')} onStart={()=>setWelcome(true)} onReload={reloadApp} />}
                 </Toolbar>
                 {loading && <LinearProgress aria-label="Loading plugin files" sx={{ position: 'absolute', inset: 'auto 0 0' }} />}
             </AppBar>
 
             {(tool==='commands'||tool==='files')&&<CommandPalette key={tool} commands={tool==='files'?commands.filter(c=>c.id.startsWith('file-')):commands} quickOpen={tool==='files'} onClose={()=>setTool(null)}/>}
-            {tool==='settings'&&<StudioSettings mode={mode} onTheme={setMode} layout={layout} onDensity={density=>setLayout(old=>({...old,density}))} onReset={resetLayout} onClose={()=>setTool(null)}/>}
+            {tool==='settings'&&<StudioSettings mode={mode} onTheme={setMode} layout={layout} onDensity={density=>setLayout(old=>({...old,density}))} onReset={resetLayout} onReload={isHosted?model.reloadApp:undefined} onClose={()=>setTool(null)}/>}
 
             {!online&&<Alert severity="info" sx={{py:0}}>Offline · local editing may continue; remote assets and live requests require a connection.</Alert>}
             {model.error && <Alert severity="error" action={<Button color="inherit" startIcon={<RefreshCw size={16} aria-hidden="true" />} onClick={model.retry}>Retry</Button>}>
@@ -323,26 +403,30 @@ function App() {
             {workspace && !view && <Stack className="empty-content" spacing={1.5} sx={{ alignItems: 'center' }}>
                 <Typography component="h2" variant="h6">No plugins yet</Typography>
                 {workspace.canManage
-                    ? !sidebarOpen && <Button variant="contained" startIcon={<Plus size={16} aria-hidden="true" />} onClick={() => manage('create')}>New plugin</Button>
+                    ? <><Typography color="text.secondary">Create one from a starter, or bring one in.</Typography><Button variant="contained" onClick={() => setWelcome(true)}>Open start screen</Button></>
                     : <Typography color="text.secondary">The plugins folder needs to be writable to create a plugin.</Typography>}
             </Stack>}
             {view && <Box className={'preview-workspace focus-'+focus+' mobile-'+mobileView} style={{ '--editor-share': share + 'fr', '--preview-share': 100 - share + 'fr' }}>
                 <SourcePane view={view} frameworkContext={frameworkContext} frameworkIndex={frameworkIndex} dark={dark} model={model} tab={tab} setTab={chooseTab} activeFile={activeFile?.id} fileTabs={<FileTabs tabs={visibleTabs} active={activeFile?.id} drafts={model.drafts} loading={loading} onOpen={openWorkspaceTab} onClose={closeWorkspaceTab}/>} onExplorer={()=>openSidebar('explorer')} onTool={openSidebar} insertTarget={insertTarget}
                     report={sourceReport} jump={jump} setJump={setJump}
-                    previewData={testPayload??applied} onDeveloper={openDeveloper} />
+                    previewData={testPayload??applied} />
                 <Divider share={share} setShare={setShare} />
                 <PreviewPane view={view} layouts={layouts} compare={compare} setCompare={setCompare}
                     chooseSize={chooseSize} states={active.states}
                     chooseState={sample => changeView(sample, view.size)} addState={() => manage('create-state', active)} renameState={() => manage('rename-state', active)} deleteState={() => manage('delete-state', active)}
-                    model={model} reports={reports} onReport={onReport} transformData={applied} testPayload={testPayload} onClearTest={()=>setTestData(null)} onOpenTests={()=>openDeveloper('tests')} displaySettings={displaySettings} setDisplaySettings={setDisplaySettings} frameworkContext={frameworkContext} />
+                    model={model} reports={reports} onReport={onReport} transformData={applied} testPayload={testPayload} onClearTest={()=>setTestData(null)} onOpenTests={()=>openDeveloper('tests')} displaySettings={displaySettings} setDisplaySettings={setDisplaySettings} frameworkContext={frameworkContext} mode={renderMode} setMode={setRenderMode} />
             </Box>}
-            {view&&<DeveloperPanel key={view.sample} view={view} model={model} panel={panel} onPanel={setPanel} profile={profile} frameworkContext={frameworkContext} states={active.states} reports={reports} output={output} onClearOutput={()=>setOutput([])} onJump={jumpToProblem} transformData={applied} onTransform={applyTransform} onClearTransform={()=>setTransformPreview(null)} onSaveFixture={view.canAddState?data=>manage('create-state',active,data):undefined} onTestApply={payload=>setTestData({sample:view.sample,payload})}/>}
+            {view&&<DeveloperPanel key={view.sample} view={view} model={model} panel={panel} onPanel={setPanel} profile={profile} frameworkContext={frameworkContext} states={active.states} reports={reports} output={output} onClearOutput={()=>setOutput([])} onJump={jumpToProblem} transformData={applied} onTransform={applyTransform} onClearTransform={()=>setTransformPreview(null)} onSaveFixture={view.canAddState?data=>manage('create-state',active,data):undefined} onTestApply={payload=>setTestData({sample:view.sample,payload})} onValidated={()=>complete('validate')}/>}
             {view&&<MobileNav active={mobileOpen?'files':mobileView} onChange={setMobileView} onFiles={()=>openSidebar('explorer')}/>}
             <StudioStatus view={view} model={model} report={sourceReport} online={online} isHosted={isHosted} folder={folder} version={version} tab={tab} onProblems={()=>openDeveloper('problems')}/>
         </Box>
-        {workspace&&!loading&&welcome&&<Welcome catalog={catalog} canManage={workspace.canManage} isHosted={isHosted} onOpenPlugin={openPlugin} onImportExample={isHosted&&workspace.canManage?async key=>{const response=await fetch(new URL('examples/'+key+'.zip',window.location.href));if(!response.ok)throw new Error('Could not download the example recipe.');const file=new File([await response.blob()],key+'.zip',{type:'application/zip'});await model.importZip(file);}:undefined} onCreate={()=>manage('create')} onClose={closeWelcome}/>}
+        {workspace&&!loading&&welcome&&<Welcome catalog={catalog} active={view?.plugin} sources={model.sources} single={Boolean(hosted?.activeFolder?.single)} onRepository={()=>openRepository()} onImport={openImport} onOpenFolder={()=>model.switchFolder(()=>hosted.openFolder())} onRecentFolder={entry=>model.switchFolder(()=>hosted.openFolder(entry))} onChecklist={showChecklist} canManage={workspace.canManage} isHosted={isHosted} onOpenPlugin={openPlugin} onImportExample={isHosted&&workspace.canManage?async key=>{const response=await fetch(new URL('examples/'+key+'.zip',window.location.href));if(!response.ok)throw new Error('Could not download the example recipe.');const file=new File([await response.blob()],key+'.zip',{type:'application/zip'});await model.importZip(file);}:undefined} onCreate={()=>{closeWelcome();manage('create');}} onClose={closeWelcome}/>}
+        {workspace&&repository!==null&&(canImport?<OpenRepository key={repository} initial={repository} model={model} onImported={finishImport} onClose={()=>setRepository(null)}/>:null)}
+        {importing&&<ImportDialog model={model} onImported={finishImport} onClose={()=>setImporting(false)}/>}
+        {isHosted&&<DropImport enabled={canImport&&!operation&&repository===null} onDrop={dropImport}/>}
+        <Toast toast={toast} onClose={()=>setToast(null)}/>
         {operation && <PluginDialog operation={operation} model={model}
-            onStateCreated={() => chooseTab('data')} onClose={() => setOperation(null)} />}
+            onDone={finishOperation} onStateCreated={() => chooseTab('data')} onClose={() => setOperation(null)} />}
     </Box>;
 }
 

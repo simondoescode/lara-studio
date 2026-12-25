@@ -1,5 +1,7 @@
 import { useEffect, useReducer, useRef, useState } from 'react';
 import { recordVersion, moveHistory } from './workspace-history.mjs';
+import { moveSource } from './onboarding.mjs';
+import { frameworkKey } from './framework.mjs';
 import { downloadZip, hosted, isHosted, previewRequest } from './transport';
 
 export function route(parameters) {
@@ -121,6 +123,11 @@ export function useWorkspace(initialSample, initialSize) {
     const [history, setHistory] = useState({});
     const [historyError, setHistoryError] = useState('');
     const historyRef = useRef({});
+    const [sources, setSources] = useState({});
+    async function changeSources(change) {
+        // Where a plugin came from is a convenience; never fail an import or rename over it.
+        try { setSources(await hosted.updateSources(change)); } catch (failure) { console.error(failure); }
+    }
     async function changeHistory(change) {
         try {
             const result = hosted?.updateHistory ? await hosted.updateHistory(change) : change(historyRef.current);
@@ -178,6 +185,7 @@ export function useWorkspace(initialSample, initialSize) {
                 try { const versions = await hosted.readHistory(); if (!cancelled) { historyRef.current = versions; setHistory(versions); } }
                 catch { if (!cancelled) setHistoryError('Could not load version history.'); }
             }
+            if (hosted?.readSources) hosted.readSources().then(found => { if (!cancelled) setSources(found); }).catch(console.error);
             if (!cancelled) load();
         }
         initialize();
@@ -197,25 +205,47 @@ export function useWorkspace(initialSample, initialSize) {
         if (changes.length) hosted.writeDrafts(changes).catch(() => setDraftError('Could not save browser drafts.'));
     }, [state.drafts]);
 
-    async function save(file) {
-        const { view } = state.workspace;
-        const { id } = file;
-        const draft = state.drafts[id];
-        if (!file.writable || !draft || pendingSaves.current.has(id) || pendingPlugin.current) return;
+    async function saveDraft({ id, name, sample, size }, draft) {
+        if (!draft || pendingSaves.current.has(id) || pendingPlugin.current) return false;
         pendingSaves.current.add(id);
         dispatch({ type: 'saving', id });
         try {
-            const result = await post(route({ save: '1', sample: view.sample, size: view.size }), {
-                file: file.name, revision: draft.revision, content: draft.text,
+            const result = await post(route({ save: '1', sample, size }), {
+                file: name, revision: draft.revision, content: draft.text,
             });
             saveCount.current += 1;
             dispatch({ type: 'saved', id, text: draft.text, revision: result.revision });
             await changeHistory(versions => recordVersion(versions, id, draft.original, draft.text));
+            return true;
         } catch (failure) {
             dispatch({ type: 'saveError', id, message: failure.message, conflict: failure.status === 409 });
+            return false;
         } finally {
             pendingSaves.current.delete(id);
         }
+    }
+
+    async function save(file) {
+        const { view } = state.workspace;
+        if (!file.writable) return false;
+        return saveDraft({ id: file.id, name: file.name, sample: view.sample, size: view.size }, state.drafts[file.id]);
+    }
+
+    /** Saves every draft, or those of one plugin, including files that are not open. */
+    async function saveAll(plugin) {
+        const wanted = Object.entries(state.drafts).filter(([id]) => !plugin || id.startsWith(plugin + '/'));
+        if (!wanted.length) return { saved: 0, failed: [] };
+        if (pendingSaves.current.size) throw new Error('Wait for the current file save to finish, then try again.');
+        const index = await requestJson(route({ sourceIndex: '1' }), { cache: 'no-store' });
+        const files = new Map(index.files.map(file => [file.id, file]));
+        const failed = [];
+        let saved = 0;
+        for (const [id, draft] of wanted) {
+            const file = files.get(id);
+            if (file?.writable && !state.saves[id]?.conflict && await saveDraft(file, draft)) saved++;
+            else failed.push(id);
+        }
+        return { saved, failed };
     }
 
     async function reloadApp() {
@@ -259,15 +289,32 @@ export function useWorkspace(initialSample, initialSize) {
         await downloadZip(response);
     }
 
-    async function importZip(file) {
+    async function importArchive(body, filename, origins = {}) {
         if (pendingSaves.current.size) throw new Error('Wait for the current file save to finish, then try again.');
-        if (file.size > 32 * 1024 * 1024) throw new Error('Choose a ZIP file under 32 MB.');
         const result = await requestJson(route({ hosted: 'import' }), {
             method: 'POST',
-            headers: { 'X-Filename': encodeURIComponent(file.name) },
-            body: new Uint8Array(await file.arrayBuffer()),
+            headers: { 'X-Filename': encodeURIComponent(filename) },
+            body,
         });
+        const imported = result.imported ?? [];
+        for (const item of imported) {
+            if (!item.usesFramework) continue;
+            try { localStorage.setItem(frameworkKey + ':' + item.key, '3.4.7'); } catch {}
+        }
+        const found = imported.filter(item => origins[item.name]);
+        if (found.length) await changeSources(sources => ({ ...sources, ...Object.fromEntries(found.map(item => [item.key, origins[item.name]])) }));
         await load(result.sample, state.workspace?.view?.size ?? 'full');
+        return imported;
+    }
+
+    async function importZip(file) {
+        if (file.size > 32 * 1024 * 1024) throw new Error('Choose a ZIP file under 32 MB.');
+        return importArchive(new Uint8Array(await file.arrayBuffer()), file.name);
+    }
+
+    async function importRepository(scan, plugins, signal) {
+        const { archive, sources: origins } = await hosted.github.download(scan, plugins, { signal });
+        return importArchive(archive, scan.repo + '.zip', origins);
     }
 
     async function backupWorkspace() {
@@ -289,6 +336,9 @@ export function useWorkspace(initialSample, initialSize) {
                 dispatch({ type: 'plugin', operation, key, sample: result.sample });
                 await changeHistory(versions => moveHistory(versions,key,operation === 'rename' ? slug : null,true));
             }
+            if (sources[key] && ['rename', 'delete', 'duplicate'].includes(operation)) {
+                await changeSources(found => moveSource(found, key, operation === 'delete' ? null : slug, operation === 'duplicate'));
+            }
             if (['rename-state','delete-state'].includes(operation)) {
                 const oldState = options.state ?? view.sample.split('/')[1];
                 const oldId = key + '/fixtures/' + oldState + '.json';
@@ -305,7 +355,7 @@ export function useWorkspace(initialSample, initialSize) {
     }
 
     return {
-        ...state, loading, error, notice, draftError, history, historyError, clearHistory: id => changeHistory(versions => moveHistory(versions,id,null)), load, save, manage, exportPlugin, importZip, backupWorkspace, discardConflict,
+        ...state, loading, error, notice, draftError, history, historyError, clearHistory: id => changeHistory(versions => moveHistory(versions,id,null)), load, save, saveAll, sources, manage, exportPlugin, importZip, importRepository, backupWorkspace, discardConflict,
         reloadFolder, switchFolder, reloadApp,
         retry: () => load(...requestedView.current),
         edit: (file, text) => dispatch({ type: 'edit', file, id: file.id, text }),

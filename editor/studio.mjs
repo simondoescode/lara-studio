@@ -90,6 +90,7 @@ export const studioShortcuts=[
  ['Ctrl / Command + Shift + P','Command palette'],
  ['Ctrl / Command + Shift + F','Find in workspace'],
  ['Ctrl / Command + S','Save active file'],
+ ['Ctrl / Command + Shift + S','Save all files'],
  ['Ctrl / Command + B','Toggle sidebar'],
  ['Ctrl / Command + Backtick','Toggle developer panel'],
  ['Alt + Page Up / Down','Previous / next file tab'],
@@ -102,7 +103,7 @@ export function shortcutAction(e){
  if(key==='p')return e.shiftKey?'commands':'files';
  if(key==='k'&&!e.shiftKey)return 'commands';
  if(key==='f'&&e.shiftKey)return 'search';
- if(key==='s'&&!e.shiftKey)return 'save';
+ if(key==='s')return e.shiftKey?'save-all':'save';
  if(key==='b'&&!e.shiftKey)return 'sidebar';
  if(key.charCodeAt(0)===96&&!e.shiftKey)return 'panel';
  return null;

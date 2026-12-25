@@ -1,7 +1,7 @@
 import { PHP, loadPHPRuntime } from '@php-wasm/universal';
 import { strToU8, unzipSync } from 'fflate';
 import * as loader from './runtime/php_8_4.js';
-import { checkWorkspaceSize, firstFixture, mergeImport, readImport, workspaceBackup } from './archives.js';
+import { checkWorkspaceSize, firstFixture, mergeImport, readImport, usesFramework, workspaceBackup } from './archives.js';
 import { readWorkspace, writeWorkspace } from './store.js';
 import { commitFolder, readFolder } from './folders.js';
 
@@ -132,7 +132,10 @@ async function importWorkspace(input, php, current) {
         const filename = decodeURIComponent(input.headers['x-filename'] || 'imported-plugin.zip');
         const items = readImport(input.body, filename);
         if (!items.length) throw new Error('There are no plugins in this workspace ZIP.');
-        for (const item of items) {
+        const imported = items.map(item => ({
+            name: item.name, needsData: !firstFixture(item.files), usesFramework: usesFramework(item.files),
+        }));
+        for (const [index, item] of items.entries()) {
             if (firstFixture(item.files)) continue;
             item.files['settings.yml'] ??= strToU8('strategy: static\n');
             php.writeFile('/tmp/recipe-settings.yml', item.files['settings.yml']);
@@ -141,11 +144,12 @@ async function importWorkspace(input, php, current) {
             if (settings.error) throw new Error(settings.error);
             item.name = settings.name || item.name;
             item.files['fixtures/sample.json'] = strToU8(JSON.stringify(settings.fixture, null, 4) + '\n');
+            imported[index].needsData = !Object.keys(settings.fixture).length;
         }
-        const { combined, sample } = mergeImport(current.files, items);
+        const { combined, sample, keys } = mergeImport(current.files, items);
         checkWorkspaceSize(combined);
         if (!await persist(current, combined)) return workspaceConflict();
-        return json({ sample });
+        return json({ sample, imported: imported.map((item, index) => ({ ...item, key: keys[index] })) });
     } catch (error) {
         return json({ error: error.message }, error.status ?? 422);
     } finally {

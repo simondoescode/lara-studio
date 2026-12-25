@@ -42,9 +42,9 @@ export function PixelInspector({capture,width,height,depth,enabled,onStats}){
 export function InkStats({stats,depth,fallback}){
     if(!stats)return <Typography variant="caption" color="text.secondary">Waiting for a raster capture. If capture fails, pixel analysis is unavailable.</Typography>;
     return <Stack spacing={0.5} aria-label="Ink coverage statistics">
-        <Stack direction="row" justifyContent="space-between"><Typography variant="caption" fontWeight={600}>Estimated ink coverage</Typography><Typography variant="caption">{stats.ink.toFixed(1)}%</Typography></Stack>
+        <Stack direction="row" sx={{justifyContent:'space-between'}}><Typography variant="caption" sx={{fontWeight:600}}>Estimated ink coverage</Typography><Typography variant="caption">{stats.ink.toFixed(1)}%</Typography></Stack>
         <Box sx={{display:'flex',height:10,border:'1px solid',borderColor:'divider',overflow:'hidden'}}>{stats.shades.map(s=><Box key={s.gray} title={s.gray+' · '+s.percent.toFixed(1)+'%'} sx={{width:s.percent+'%',backgroundColor:'rgb('+s.gray+','+s.gray+','+s.gray+')'}}/>)}</Box>
-        <Stack direction="row" useFlexGap spacing={0.75} flexWrap="wrap">{stats.shades.map(s=><Stack key={s.gray} direction="row" spacing={0.5} alignItems="center"><Box sx={{width:12,height:12,border:1,borderColor:'divider',backgroundColor:'rgb('+s.gray+','+s.gray+','+s.gray+')'}}/><Typography variant="caption">{s.percent.toFixed(1)}%</Typography></Stack>)}</Stack>
+        <Stack direction="row" useFlexGap spacing={0.75} sx={{flexWrap:'wrap'}}>{stats.shades.map(s=><Stack key={s.gray} direction="row" spacing={0.5} sx={{alignItems:'center'}}><Box sx={{width:12,height:12,border:1,borderColor:'divider',backgroundColor:'rgb('+s.gray+','+s.gray+','+s.gray+')'}}/><Typography variant="caption">{s.percent.toFixed(1)}%</Typography></Stack>)}</Stack>
         <Typography variant="caption" color="text.secondary">{stats.total.toLocaleString()} slot pixels · nearest {1<<depth} shades{fallback?' · browser fallback':''}. Coverage measures image darkness, not power or hardware refresh behaviour.</Typography>
     </Stack>;
 }

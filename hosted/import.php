@@ -14,6 +14,8 @@ try {
     }
     $data = $settings['static_data'] ?? new stdClass();
     if (is_string($data)) {
+        // Polling recipes exported from TRMNL carry an empty static_data value.
+        $data = trim($data) === '' ? '{}' : $data;
         $data = json_decode($data, false, 512, JSON_THROW_ON_ERROR);
     }
     echo json_encode([

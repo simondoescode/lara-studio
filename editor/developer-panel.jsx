@@ -8,7 +8,7 @@ import {TestingDialog} from './testing';
 import {fileDraft} from './workspace';
 import {clampPanelHeight} from './studio.mjs';
 
-export function DeveloperPanel({view,model,panel,onPanel,profile,frameworkContext,states,reports,output,onClearOutput,onJump,transformData,onTransform,onClearTransform,onSaveFixture,onTestApply}){
+export function DeveloperPanel({view,model,panel,onPanel,profile,frameworkContext,states,reports,output,onClearOutput,onJump,transformData,onTransform,onClearTransform,onSaveFixture,onTestApply,onValidated}){
     const [maximized,setMaximized]=useState(false);
     const [visited,setVisited]=useState({});
     useEffect(()=>{if(panel.open)setVisited(old=>old[panel.tab]?old:{...old,[panel.tab]:true});else setMaximized(false);},[panel.open,panel.tab]);
@@ -28,7 +28,7 @@ export function DeveloperPanel({view,model,panel,onPanel,profile,frameworkContex
             onPointerDown={e=>{if(e.button===0){e.preventDefault();e.currentTarget.focus();e.currentTarget.setPointerCapture(e.pointerId);}}}
             onPointerMove={e=>{if(e.currentTarget.hasPointerCapture(e.pointerId)){const bounds=e.currentTarget.parentElement.parentElement.getBoundingClientRect();resize((bounds.bottom-e.clientY)/bounds.height*100);}}}
             onKeyDown={e=>{const values={ArrowUp:panel.height+5,ArrowDown:panel.height-5,Home:20,End:70};if(e.key in values){e.preventDefault();resize(values[e.key]);}}}/>}
-        <Stack className="studio-panel-toolbar" direction="row" alignItems="center">
+        <Stack className="studio-panel-toolbar" direction="row" sx={{alignItems:'center'}}>
             <Tabs value={panel.open?panel.tab:false} onChange={(_,tab)=>select(tab)} variant="scrollable" scrollButtons="auto" allowScrollButtonsMobile aria-label="Developer tools" sx={{flex:1,minWidth:0}}>
                 {[['problems','Problems'+(problems.length?' ('+problems.length+')':'')],['output','Output'],['transform','Transform'],['tests','Test results']].map(([id,label])=><Tab key={id} id={'dev-tab-'+id} aria-controls={'dev-body-'+id} value={id} label={label}/>)}
             </Tabs>
@@ -40,11 +40,11 @@ export function DeveloperPanel({view,model,panel,onPanel,profile,frameworkContex
                 <Stack spacing={1}>
                     <Typography variant="subtitle2">Live preview problems</Typography>
                     {!problems.length?<Typography color="text.secondary" variant="body2">No current preview errors. Run validation to check all layouts and the recipe export.</Typography>:problems.map(([key,r])=><RenderProblem key={key+':'+r.error.message+':'+r.error.line} layout={key} error={r.error} source={draftText(files.find(f=>f.id===r.error.file))} onJump={error=>onJump(key,error)}/>)}
-                    {visible.problems&&<PluginValidation key={view.sample} view={view} drafts={model.drafts} settings={settings} fixture={fixture} transform={transform} profile={profile} frameworkContext={frameworkContext} previewData={transformData}/>}
+                    {visible.problems&&<PluginValidation key={view.sample} view={view} drafts={model.drafts} settings={settings} fixture={fixture} transform={transform} profile={profile} frameworkContext={frameworkContext} previewData={transformData} onValidated={onValidated}/>}
                 </Stack>
             </Box>
             <Box role="tabpanel" id="dev-body-output" aria-labelledby="dev-tab-output" hidden={panel.tab!=='output'}>
-                <Stack direction="row" alignItems="center" sx={{mb:1}}><Typography variant="subtitle2">Render output · current fixture</Typography><Box sx={{flex:1}}/><Button size="small" startIcon={<Trash2 size={14}/>} onClick={onClearOutput} disabled={!output.length}>Clear output</Button></Stack>
+                <Stack direction="row" sx={{alignItems:'center',mb:1}}><Typography variant="subtitle2">Render output · current fixture</Typography><Box sx={{flex:1}}/><Button size="small" startIcon={<Trash2 size={14}/>} onClick={onClearOutput} disabled={!output.length}>Clear output</Button></Stack>
                 {!renderLog.length?<Typography color="text.secondary" variant="body2">No completed render messages yet.</Typography>:<Box component="ul" className="studio-output-log">{renderLog.map((r,i)=><li key={r.at+':'+i} className={r.error?'error':''}><time>{new Date(r.at).toLocaleTimeString()}</time> <strong>{r.key}</strong> {r.message}</li>)}</Box>}
                 <Typography variant="caption" color="text.secondary">Last 100 completed preview renders for this session. Transform console and network logs remain in Transform.</Typography>
                 {visible.output&&<RenderInspector view={view} reports={reports}/>}

@@ -472,3 +472,62 @@
  .studio-shell .studio-source-toolbar .MuiButton-root { min-height:36px; }
  .studio-shell .studio-source-toolbar .MuiIconButton-root { min-width:36px; min-height:36px; }
 }
+
+/* Start screen, repository picker and guided first plugin */
+.studio-visually-hidden { position:absolute!important; width:1px; height:1px; margin:-1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+.studio-start.MuiDialogContent-root { display:flex; flex-direction:column; gap:20px; padding:24px; }
+.studio-start-columns { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:28px; }
+.studio-start-columns h3 { margin-bottom:6px; }
+.studio-start-action,.studio-start-item { width:100%; justify-content:flex-start!important; text-align:left; gap:12px; border-radius:4px!important; }
+.studio-start-action { padding:11px 12px!important; margin-bottom:6px!important; border:1px solid var(--mui-palette-divider)!important; }
+.studio-start-action svg { flex-shrink:0; color:var(--mui-palette-primary-main); }
+.studio-start-action.is-primary { border-color:var(--mui-palette-primary-main)!important; background:var(--mui-palette-action-selected)!important; }
+.studio-start-item { padding:7px 8px!important; }
+:is(.studio-start-action,.studio-start-item):is(:hover,:focus-visible) { background:var(--mui-palette-action-hover); }
+:is(.studio-start-action,.studio-start-item,.studio-starter,.studio-checklist button):focus-visible { outline:2px solid var(--mui-palette-primary-main); outline-offset:1px; }
+.studio-start-action.Mui-disabled { opacity:.5; }
+.studio-start-plugins { max-height:190px; overflow-y:auto; scrollbar-width:thin; }
+.studio-start-footer { padding-top:12px; border-top:1px solid var(--mui-palette-divider); }
+.studio-repository-list { max-height:min(340px,42dvh); overflow-y:auto; border-block:1px solid var(--mui-palette-divider); }
+.studio-starters { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:8px; }
+.studio-starter { --sketch-paper:#f7f4ec; flex-direction:column; align-items:flex-start!important; text-align:left; justify-content:flex-start!important; padding:8px!important; border:1px solid var(--mui-palette-divider)!important; border-radius:4px!important; }
+.studio-starter.is-selected { border-color:var(--mui-palette-primary-main)!important; box-shadow:0 0 0 1px var(--mui-palette-primary-main); }
+.studio-starter svg { width:100%; margin-bottom:6px; background:var(--sketch-paper); color:#24231f; border:1px solid #919b92; border-radius:2px; }
+.studio-checklist { padding:10px 12px; border-top:1px solid var(--studio-line); background:var(--mui-palette-background-paper); }
+.studio-checklist ol { list-style:none; margin:0; padding:0; }
+.studio-checklist li button { width:100%; justify-content:flex-start; gap:8px; padding:5px 4px; font:12px/1.4 inherit; font-family:inherit; font-size:12px; text-align:left; border-radius:3px; }
+.studio-checklist li button:hover { background:var(--mui-palette-action-hover); }
+.studio-checklist li svg { flex-shrink:0; color:var(--mui-palette-text-secondary); }
+.studio-checklist li .is-done { color:var(--mui-palette-text-secondary); text-decoration:line-through; }
+.studio-checklist li .is-done svg { color:light-dark(#426747,#9db89a); }
+.studio-drop { position:fixed; inset:0; z-index:2000; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:8px; pointer-events:none; color:var(--mui-palette-primary-main); background:color-mix(in srgb,var(--mui-palette-background-default) 90%,transparent); outline:3px dashed var(--mui-palette-primary-main); outline-offset:-14px; }
+.studio-source-link { font-size:11px!important; white-space:nowrap; min-width:0!important; color:var(--mui-palette-text-secondary)!important; }
+.studio-toast.MuiSnackbar-root { bottom:34px; }
+
+/* One header row above the code; labels sit inside toolbar controls. */
+.studio-source-toolbar .file-name { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; min-width:0; flex:1 1 0; }
+.studio-source-toolbar .file-name span { color:var(--mui-palette-text-secondary); }
+.studio-inline-picker .MuiTypography-root { flex-shrink:0; margin-right:2px; }
+.studio-shell .studio-inline-picker .MuiSelect-select { padding:5px 26px 5px 6px; }
+.studio-shell .studio-display-controls .MuiToggleButton-root { min-height:32px; padding:5px 7px; line-height:1; font-size:12px; }
+.studio-display-controls > .MuiTypography-root { font-size:11px; }
+.studio-display-controls,.studio-canvas-toolbar { flex-shrink:0; }
+.studio-shell .studio-canvas-toolbar { gap:2px; }
+.studio-shell .studio-canvas-toolbar :is(.MuiToggleButton-root,.MuiIconButton-root) { min-width:28px; height:28px; padding:4px; }
+.preview-pane { container-type:inline-size; }
+@container (max-width:480px) {
+ .studio-inline-picker .MuiTypography-root { position:absolute; clip-path:inset(50%); }
+ .studio-display-controls > .MuiTypography-root { display:none; }
+}
+@container (max-width:420px) { .studio-canvas-toolbar .is-wide-only { display:none!important; } }
+.studio-canvas-toolbar .MuiToggleButton-root:not(.Mui-selected) { border-color:transparent; }
+.preview-displays.is-comparing { grid-auto-rows:max-content; }
+@media(max-width:767px){
+ .studio-start.MuiDialogContent-root { padding:16px; }
+ .studio-display-controls > .MuiTypography-root { display:none; }
+ .studio-start-columns { grid-template-columns:minmax(0,1fr); gap:16px; }
+ .studio-starters { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .studio-shell .studio-display-controls .MuiToggleButton-root { min-height:36px; }
+ .studio-toast.MuiSnackbar-root { bottom:86px; }
+ .studio-checklist li button { min-height:36px; }
+}

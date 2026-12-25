@@ -30,7 +30,7 @@ export function NativeComponentLibrary({context,profile,layout,onInsert,canInser
  return <Stack spacing={1.5}>
  <Typography variant="caption" color="text.secondary">TRMNL 3.4 component catalogue · native markup without inline fallback styling.</Typography>
  <TextField size="small" label="Search components" value={query} onChange={e=>setQuery(e.target.value)}/>
- {categories.map(category=><Box key={category}><Typography variant="caption" color="text.secondary">{category}</Typography><Stack direction="row" useFlexGap flexWrap="wrap" spacing={0.5}>{matches.filter(c=>c.category===category).map(c=><Button key={c.id} size="small" variant={id===c.id?'contained':'outlined'} aria-pressed={id===c.id} onClick={()=>{setId(c.id);setValues(nativeDefaults(c));}}>{c.name}</Button>)}</Stack></Box>)}
+ {categories.map(category=><Box key={category}><Typography variant="caption" color="text.secondary">{category}</Typography><Stack direction="row" useFlexGap spacing={0.5} sx={{flexWrap:'wrap'}}>{matches.filter(c=>c.category===category).map(c=><Button key={c.id} size="small" variant={id===c.id?'contained':'outlined'} aria-pressed={id===c.id} onClick={()=>{setId(c.id);setValues(nativeDefaults(c));}}>{c.name}</Button>)}</Stack></Box>)}
  {!matches.length&&<Typography variant="caption">No matching components.</Typography>}
  <Typography variant="body2">{component.description}</Typography>
  {Object.entries(component.fields).map(([key,field])=><TextField key={key} size="small" select={Boolean(field.options)} label={key[0].toUpperCase()+key.slice(1)} value={values[key]} onChange={e=>setValues(old=>({...old,[key]:e.target.value}))}>{field.options?.map(v=><MenuItem key={v} value={v}>{v}</MenuItem>)}</TextField>)}

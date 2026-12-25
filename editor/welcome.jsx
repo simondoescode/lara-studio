@@ -1,46 +1,58 @@
-import {useState} from 'react';
-import {Alert,Box,Button,Dialog,DialogActions,DialogContent,DialogTitle,Stack,Typography} from '@mui/material';
-import {ArrowRight,BookOpen,Code2,Download,FlaskConical,Monitor,Plus} from 'lucide-react';
+import {useEffect,useState} from 'react';
+import {Alert,Box,Button,ButtonBase,Dialog,DialogContent,IconButton,Stack,Typography} from '@mui/material';
+import {BookOpen,FolderOpen,Github,ListChecks,Plus,Upload,X} from 'lucide-react';
+import {StudioMark} from './studio-shell';
+import {PluginBadge} from './plugins';
 import {availableExamples,examples,version} from './release.mjs';
+import {hosted} from './transport';
 
-const guide=[
-    {title:'Start with a plugin',description:'Expand plugin folders in the Explorer, create a starter or import a LaraPaper recipe ZIP. Open a local folder in supported desktop browsers.',Icon:Code2},
-    {title:'Edit and preview',description:'Edit Blade, Sample JSON, Shared markup, Transform and Settings. Switch layouts and compare original, grayscale and e-ink rendering.',Icon:Monitor},
-    {title:'Test and refine',description:'Use the bottom Problems and Test Results panels to check data scenarios, overflow, simulated time and visual regressions.',Icon:FlaskConical},
-    {title:'Save and export',description:'Save each draft before exporting a recipe ZIP or backing up your workspace. Import the ZIP into LaraPaper and verify the result on your device.',Icon:Download},
-];
-export function Welcome({catalog,canManage,isHosted,onOpenPlugin,onCreate,onClose,onImportExample}){
-    const [step,setStep]=useState(0);
-    const current=guide[step],Icon=current.Icon;
+function Action({Icon,title,description,onClick,disabled,primary}){
+    return <ButtonBase className={'studio-start-action'+(primary?' is-primary':'')} aria-label={title} aria-describedby={'start-'+title.replaceAll(' ','-')} onClick={onClick} disabled={disabled}>
+        <Icon size={20} aria-hidden="true"/>
+        <Box><Typography component="span" variant="body2" sx={{fontWeight:600,display:'block'}}>{title}</Typography><Typography id={'start-'+title.replaceAll(' ','-')} component="span" variant="caption" color="text.secondary" sx={{display:'block'}}>{description}</Typography></Box>
+    </ButtonBase>;
+}
+export function Welcome({catalog,active,sources,canManage,isHosted,single,onOpenPlugin,onCreate,onRepository,onImport,onOpenFolder,onRecentFolder,onChecklist,onClose,onImportExample}){
     const sample=availableExamples(catalog);
     const missing=onImportExample?examples.filter(e=>!sample.some(s=>s.key===e.key)):[];
     const [importing,setImporting]=useState(false),[error,setError]=useState('');
+    const [folders,setFolders]=useState([]);
+    useEffect(()=>{hosted?.readFolders?.().then(setFolders).catch(()=>{});},[]);
     async function install(example){setImporting(true);setError('');try{await onImportExample(example.key);onClose();}catch(e){setError(e.message);}finally{setImporting(false);}}
-    return <Dialog open fullWidth maxWidth="sm" onClose={onClose} aria-labelledby="welcome-title">
-        <DialogTitle id="welcome-title"><Typography variant="overline" color="text.secondary">Lara Studio · v{version}</Typography><Typography variant="h5" component="span" display="block" fontWeight={600}>Build better e-ink plugins</Typography></DialogTitle>
-        <DialogContent><Stack spacing={2}>
-            <Typography variant="body2" color="text.secondary">A browser-based development workspace for LaraPaper Blade plugins. No Docker or server connection is needed for the hosted editor.</Typography>
-            <Stack direction="row" spacing={0.5} aria-label={'Step '+(step+1)+' of '+guide.length}>{guide.map((g,i)=><Box key={g.title} sx={{height:4,flex:1,borderRadius:1,bgcolor:i<=step?'primary.main':'action.disabledBackground'}}/>)}</Stack>
-            <Box sx={{p:2,border:1,borderColor:'divider',borderRadius:2}}>
-                <Stack direction="row" spacing={1} sx={{alignItems:'center',mb:1}}><Icon size={22}/><Typography variant="h6">{current.title}</Typography></Stack>
-                <Typography variant="body2">{current.description}</Typography>
+    async function folder(action){setError('');try{await action();}catch(e){if(e.name!=='AbortError')setError(e.message);}}
+    const mine=catalog.filter(plugin=>!examples.some(example=>example.key===plugin.key));
+    const item=(key,title,description,onClick,props={})=><ButtonBase key={key} className="studio-start-item" onClick={onClick} {...props}><PluginBadge name={title} size={26}/><Box sx={{minWidth:0}}><Typography component="span" variant="body2" noWrap sx={{display:'block'}}>{title}</Typography>{description&&<Typography component="span" variant="caption" color="text.secondary" sx={{display:'block'}}>{description}</Typography>}</Box></ButtonBase>;
+    return <Dialog open fullWidth maxWidth="md" onClose={onClose} aria-labelledby="welcome-title">
+        <DialogContent className="studio-start">
+            <Stack direction="row" spacing={1.5} sx={{alignItems:'center'}}>
+                <StudioMark size={38}/>
+                <Box sx={{flex:1,minWidth:0}}><Typography id="welcome-title" variant="h5" component="h2" sx={{fontWeight:600}}>Build better e-ink plugins</Typography><Typography variant="body2" color="text.secondary">Write Blade, see it on the display, and export it to LaraPaper.</Typography></Box>
+                <IconButton aria-label="Close start screen" onClick={onClose} sx={{alignSelf:'flex-start'}}><X size={18}/></IconButton>
+            </Stack>
+            <Box className="studio-start-columns">
+                <Box component="section" aria-labelledby="start-heading">
+                    <Typography id="start-heading" variant="subtitle2" component="h3">Start</Typography>
+                    <Action Icon={Plus} title="New plugin" description="Pick a starter template and make it yours" primary onClick={onCreate} disabled={!canManage}/>
+                    {isHosted&&<Action Icon={Github} title="Open from GitHub" description="Paste a link to any public repository" onClick={onRepository} disabled={single}/>}
+                    {isHosted&&<Action Icon={Upload} title="Import ZIP" description="A LaraPaper recipe or a workspace backup" onClick={onImport} disabled={single}/>}
+                    {isHosted&&<Action Icon={FolderOpen} title="Open folder" description={hosted.canOpenFolder?'Edit files on this computer and save in place':'Needs Chrome or Edge on a computer'} onClick={()=>folder(()=>onOpenFolder())} disabled={!hosted.canOpenFolder}/>}
+                    {folders.length>0&&<Box sx={{mt:1}}><Typography variant="caption" color="text.secondary">Recent folders</Typography>{folders.slice(0,3).map(entry=><Button key={entry.id} size="small" sx={{display:'flex'}} startIcon={<FolderOpen size={14}/>} onClick={()=>folder(()=>onRecentFolder(entry))}>{entry.name}</Button>)}</Box>}
+                </Box>
+                <Box component="section" aria-labelledby="learn-heading">
+                    <Typography id="learn-heading" variant="subtitle2" component="h3">Learn from an example</Typography>
+                    {sample.map(e=>item(e.key,e.title,e.description,()=>{onOpenPlugin(e.plugin);onClose();}))}
+                    {missing.map(e=>item(e.key,'Import '+e.title,e.description,()=>install(e),{disabled:importing}))}
+                    {mine.length>0&&<><Typography variant="subtitle2" component="h3" sx={{mt:1.5}}>In this workspace</Typography>
+                        <Box className="studio-start-plugins">{mine.map(plugin=>item(plugin.key,plugin.label,plugin.key===active?'Open now':sources[plugin.key]?sources[plugin.key].owner+'/'+sources[plugin.key].repo:null,()=>{onOpenPlugin(plugin);onClose();}))}</Box></>}
+                </Box>
             </Box>
-            {(sample.length>0||missing.length>0)&&<Stack spacing={0.5}>
-                <Typography variant="subtitle2">Try an offline example</Typography>
-                {sample.map(e=><Button key={e.key} variant="outlined" color="inherit" onClick={()=>{onOpenPlugin(e.plugin);onClose();}} sx={{justifyContent:'space-between',textAlign:'left',textTransform:'none',p:1.25}}>
-                    <Box><Typography fontWeight={600}>{e.title}</Typography><Typography variant="caption" color="text.secondary">{e.description}</Typography></Box><ArrowRight size={16}/>
-                </Button>)}
-                {missing.map(e=><Button key={e.key} disabled={importing} variant="outlined" onClick={()=>install(e)} sx={{justifyContent:'space-between',textAlign:'left',textTransform:'none',p:1.25}}><Box><Typography fontWeight={600}>Import {e.title}</Typography><Typography variant="caption" color="text.secondary">{e.description}</Typography></Box><Download size={16}/></Button>)}
-                {error&&<Alert severity="error">{error}</Alert>}
-            </Stack>}
-            <Alert severity="info">{isHosted?'Browser workspaces and drafts are stored locally. Keep ZIP backups; clearing site data can erase your work.':'Local preview saves change the selected checkout files. Keep backups and only open trusted recipes.'} Only import trusted Blade and transform code.</Alert>
-            <Button component="a" href="https://github.com/simondoescode/lara-studio/blob/main/docs/getting-started.md" target="_blank" rel="noreferrer" startIcon={<BookOpen size={16}/>}>Read the getting-started guide</Button>
-        </Stack></DialogContent>
-        <DialogActions sx={{flexWrap:'wrap',gap:0.5}}>
-            <Button onClick={onClose}>Skip</Button>
-            {step>0&&<Button onClick={()=>setStep(step-1)}>Back</Button>}
-            {canManage&&step===guide.length-1&&<Button startIcon={<Plus size={16}/>} onClick={()=>{onClose();onCreate();}}>New plugin</Button>}
-            <Button variant="contained" onClick={()=>step<guide.length-1?setStep(step+1):onClose()}>{step<guide.length-1?'Next':'Open editor'}</Button>
-        </DialogActions>
+            {error&&<Alert severity="error">{error}</Alert>}
+            <Stack className="studio-start-footer" direction="row" useFlexGap spacing={1} sx={{alignItems:'center',flexWrap:'wrap'}}>
+                <Button size="small" startIcon={<ListChecks size={16}/>} onClick={onChecklist}>Guide me through it</Button>
+                <Button size="small" component="a" href="https://github.com/simondoescode/lara-studio/blob/main/docs/getting-started.md" target="_blank" rel="noreferrer" startIcon={<BookOpen size={16}/>}>Read the guide</Button>
+                <Typography variant="caption" color="text.secondary" sx={{flex:'1 1 260px'}}>{isHosted?'Everything stays in this browser. Back up your workspace before clearing site data, and open only templates you trust.':'Saves change the files in this checkout. Open only templates you trust.'} · v{version}</Typography>
+                <Button onClick={onClose}>Skip</Button>
+            </Stack>
+        </DialogContent>
     </Dialog>;
 }

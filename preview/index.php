@@ -2,14 +2,9 @@
 
 declare(strict_types=1);
 
-use Illuminate\Events\Dispatcher;
 use Illuminate\Filesystem\Filesystem;
 use Illuminate\View\Compilers\BladeCompiler;
-use Illuminate\View\Engines\CompilerEngine;
-use Illuminate\View\Engines\EngineResolver;
-use Illuminate\View\Factory;
 use Illuminate\View\ViewException;
-use Illuminate\View\FileViewFinder;
 
 header('Content-Type: text/html; charset=utf-8');
 $path = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH);
@@ -196,10 +191,10 @@ if ($isScreen) {
             $cache = $draftDirectory;
         }
         $compiler = new BladeCompiler($files, $cache);
-        $engines = new EngineResolver();
-        $engines->register('blade', fn () => new CompilerEngine($compiler, $files));
-        $views = new Factory($engines, new FileViewFinder($files, [$root . '/plugins']), new Dispatcher());
-        $markup = $views->file($template, ['data' => $data, 'config' => [], 'size' => $size, 'trmnl' => $trmnl])->render();
+        require_once $root . '/renderer/blade.php';
+        $views = previewBladeFactory($compiler, $files, $root . '/plugins', $vendor);
+        $config = previewPluginConfig($pluginDirectory . '/settings.yml');
+        $markup = $views->file($template, ['data' => $data, 'config' => $config, 'size' => $size, 'trmnl' => $trmnl])->render();
     } catch (Throwable $error) {
         if (($editing || $jsonErrors) && isset($views)) {
             while ($error instanceof ViewException && $error->getPrevious() !== null) {
