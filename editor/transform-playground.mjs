@@ -9,7 +9,8 @@ export function readFields(source) {
     const fields = Array.isArray(settings) ? settings : settings?.custom_fields ?? [];
     if (!Array.isArray(fields)) throw new Error('custom_fields must be a YAML list.');
     const keys = new Set();
-    return fields.filter(field => field?.keyname).map(field => {
+    // author_bio describes the plugin; there is nothing for a user to fill in.
+    return fields.filter(field => field?.keyname && field.field_type !== 'author_bio').map(field => {
         const key = String(field.keyname);
         if (keys.has(key) || ['__proto__', 'constructor', 'prototype'].includes(key)) throw new Error('Invalid or duplicate field: ' + key);
         keys.add(key);

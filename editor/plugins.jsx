@@ -1,32 +1,17 @@
 import { useState } from 'react';
-import { Plus, ChevronLeft, X, Menu as MenuIcon, EllipsisVertical, FolderOpen, FolderPlus, Folder, Upload, Download, Archive, RefreshCw, FolderClosed, Pencil, Copy, Trash2, ChevronDown, FileCode, Braces, Settings2, Layers, FileJson, Github, Link2, ExternalLink, Save } from 'lucide-react';
+import { Plus, ChevronLeft, X, Menu as MenuIcon, EllipsisVertical, FolderOpen, FolderPlus, Folder, Upload, Download, Archive, RefreshCw, FolderClosed, Pencil, Copy, Trash2, ChevronDown, FileCode, Braces, Settings2, Layers, FileJson, Github, Link2, ExternalLink, Save, Image, LayoutGrid } from 'lucide-react';
 import {
-    Alert, Avatar, Badge, Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Divider, Drawer,
+    Alert, Badge, Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Divider, Drawer,
     FormControl, FormControlLabel, FormLabel, IconButton, List, ListItem, ListItemButton, ListItemIcon, ListItemText, Menu, MenuItem,
     Radio, RadioGroup, Stack, Tabs, Tab, TextField, Tooltip, Typography,
 } from '@mui/material';
-import { hslToRgb, rgbToHex } from '@mui/material/styles';
 import { explorerFiles } from './studio.mjs';
 import { hosted, isHosted } from './transport';
+import { PluginBadge } from './plugin-badge';
 import { StarterGallery } from './starter-gallery';
 import { sourceLabel } from './onboarding.mjs';
 
 const drawerWidth = 300;
-
-export function PluginBadge({ name, size = 28 }) {
-    let hash = 2166136261;
-    for (const letter of name.normalize('NFC').toLowerCase()) {
-        hash = Math.imul(hash ^ letter.codePointAt(0), 16777619);
-    }
-    const hue = (hash >>> 0) % 360;
-    const saturation = 52 + ((hash >>> 8) % 12);
-    const background = rgbToHex(hslToRgb(`hsl(${hue}, ${saturation}%, 76%)`));
-    const initial = Array.from(name)[0]?.toUpperCase();
-    return <Avatar aria-hidden="true" variant="rounded" sx={{
-        width: size, height: size, flexShrink: 0, borderRadius: 1.5,
-        bgcolor: background, color: '#23312c', fontSize: size * 0.5, fontWeight: 700,
-    }}>{initial}</Avatar>;
-}
 
 export function SidebarToggle({ open, docked, onClick }) {
     const label = !open ? 'Open plugins' : docked ? 'Collapse plugins' : 'Close plugins';
@@ -75,7 +60,7 @@ export function ImportDialog({ model, onImported, onClose }) {
     </Dialog>;
 }
 
-export function WorkspaceMenu({ model, onRepository, onImport, onSaveAll, onSettings, onStart, onReload }) {
+export function WorkspaceMenu({ model, onGallery, onRepository, onImport, onSaveAll, onSettings, onStart, onReload }) {
     const [anchor, setAnchor] = useState(null);
     const [pending, setPending] = useState(false);
     const [error, setError] = useState('');
@@ -106,6 +91,7 @@ export function WorkspaceMenu({ model, onRepository, onImport, onSaveAll, onSett
             {pending ? 'Working…' : hosted?.activeFolder ? hosted.activeFolder.name : 'Workspace'}
         </Button>
         <Menu anchorEl={anchor} open={Boolean(anchor)} onClose={() => setAnchor(null)}>
+            {entry(LayoutGrid, 'Plugin gallery', onGallery, single)}
             {entry(Github, 'Open from GitHub', onRepository, single)}
             {entry(Upload, 'Import ZIP', onImport, single)}
             <Divider />
@@ -134,7 +120,7 @@ export function WorkspaceMenu({ model, onRepository, onImport, onSaveAll, onSett
     </Box>;
 }
 
-function PluginList({ expanded, sources, onRepository, onImport, onShare, catalog, canManage, active, drafts, onOpen, onManage,view,activeSection,activeFile,onOpenFile }) {
+function PluginList({ expanded, sources, onGallery, onRepository, onImport, onShare, catalog, canManage, active, drafts, onOpen, onManage,view,activeSection,activeFile,onOpenFile }) {
     const [menu, setMenu] = useState(null);
     const [expandedPlugins,setExpandedPlugins]=useState({});
     const [fixtureFolders,setFixtureFolders]=useState({});
@@ -151,6 +137,7 @@ function PluginList({ expanded, sources, onRepository, onImport, onShare, catalo
         {expanded && <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', gap: 1, px: 2, pt: 1 }}>
             <Typography variant="caption" component="h2" sx={{fontWeight:700}}>PLUGINS</Typography>
             {canManage && <Stack direction="row" sx={{ alignItems: 'center' }}>
+                {onGallery && <Tooltip title="Plugin gallery"><IconButton size="small" aria-label="Plugin gallery" onClick={onGallery}><LayoutGrid size={16} aria-hidden="true" /></IconButton></Tooltip>}
                 {onRepository && <Tooltip title="Open from GitHub"><IconButton size="small" aria-label="Open from GitHub" onClick={() => onRepository()}><Github size={16} aria-hidden="true" /></IconButton></Tooltip>}
                 {onImport && <Tooltip title="Import ZIP"><IconButton size="small" aria-label="Import ZIP" onClick={onImport}><Upload size={16} aria-hidden="true" /></IconButton></Tooltip>}
                 <Button size="small" startIcon={<Plus size={16} aria-hidden="true" />} onClick={() => onManage('create')}>New plugin</Button>
@@ -178,8 +165,9 @@ function PluginList({ expanded, sources, onRepository, onImport, onShare, catalo
                             sx={expanded ? { gap: 0.75, minHeight: 30, py:0.25 } : { justifyContent: 'center', px: 0, minHeight: 44, borderRadius: 1.5 }}>
                             <Badge variant="dot" color="warning" invisible={expanded || !unsaved}
                                 anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}>
-                                {expanded?(unfolded?<ChevronDown size={16}/>:<FolderClosed size={16}/>):<PluginBadge name={plugin.label} />}
+                                {expanded?(unfolded?<ChevronDown size={16}/>:<FolderClosed size={16}/>):<PluginBadge name={plugin.label} icon={plugin.icon} />}
                             </Badge>
+                            {expanded && plugin.icon && <PluginBadge name={plugin.label} icon={plugin.icon} size={18} />}
                             {expanded && <ListItemText primary={plugin.label} secondary={unsaved?'Unsaved draft':sources?.[plugin.key]?sourceLabel(sources[plugin.key]):undefined}
                                 slotProps={{ primary: { sx: { fontWeight: selected ? 600 : undefined } } }}
                                 sx={{ overflowWrap: 'anywhere', '& .MuiListItemText-primary':{fontSize:'0.78rem'} }} />}
@@ -193,6 +181,7 @@ function PluginList({ expanded, sources, onRepository, onImport, onShare, catalo
         </List>
         <Menu anchorEl={menu?.anchor ?? null} open={Boolean(menu)} onClose={() => setMenu(null)}>
             {canManage && <MenuItem onClick={() => choose('rename')}><ListItemIcon><Pencil size={18} aria-hidden="true" /></ListItemIcon>Rename</MenuItem>}
+            <MenuItem onClick={() => choose('details')}><ListItemIcon><Image size={18} aria-hidden="true" /></ListItemIcon>Icon and details</MenuItem>
             {canManage && <MenuItem onClick={() => choose('duplicate')}><ListItemIcon><Copy size={18} aria-hidden="true" /></ListItemIcon>Duplicate</MenuItem>}
             <MenuItem onClick={() => choose('export')}><ListItemIcon><Download size={18} aria-hidden="true" /></ListItemIcon>Export ZIP</MenuItem>
             {source && <Divider />}

@@ -38,12 +38,13 @@ function assertRoundTrip(zip, directory, key) {
     return archive;
 }
 
-for (const key of ['family-calendar', 'google-photos', 'home-assistant']) {
+for (const key of ['example-daily-brief', 'example-energy-dashboard']) {
     test('all saved states survive export and workspace import: ' + key, () => {
         const plugins = join(root, 'plugins');
         const directory = join(plugins, key);
         const state = readdirSync(join(directory, 'fixtures'))[0].replace(/\.json$/, '');
-        assertRoundTrip(exportPlugin(plugins, key, state), directory, key);
+        const archive = assertRoundTrip(exportPlugin(plugins, key, state), directory, key);
+        for (const name of ['icon.svg', 'thumbnail.png']) assert.deepEqual(Buffer.from(archive[name]), readFileSync(join(directory, name)));
     });
 }
 

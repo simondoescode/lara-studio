@@ -1,8 +1,8 @@
 import {useEffect,useState} from 'react';
 import {Alert,Box,Button,ButtonBase,Dialog,DialogContent,IconButton,Stack,Typography} from '@mui/material';
-import {BookOpen,FolderOpen,Github,ListChecks,Plus,Upload,X} from 'lucide-react';
+import {BookOpen,FolderOpen,Github,LayoutGrid,ListChecks,Plus,Upload,X} from 'lucide-react';
 import {StudioMark} from './studio-shell';
-import {PluginBadge} from './plugins';
+import {PluginBadge} from './plugin-badge';
 import {availableExamples,examples,version} from './release.mjs';
 import {hosted} from './transport';
 
@@ -12,7 +12,7 @@ function Action({Icon,title,description,onClick,disabled,primary}){
         <Box><Typography component="span" variant="body2" sx={{fontWeight:600,display:'block'}}>{title}</Typography><Typography id={'start-'+title.replaceAll(' ','-')} component="span" variant="caption" color="text.secondary" sx={{display:'block'}}>{description}</Typography></Box>
     </ButtonBase>;
 }
-export function Welcome({catalog,active,sources,canManage,isHosted,single,onOpenPlugin,onCreate,onRepository,onImport,onOpenFolder,onRecentFolder,onChecklist,onClose,onImportExample}){
+export function Welcome({catalog,active,sources,canManage,isHosted,single,onOpenPlugin,onCreate,onGallery,onRepository,onImport,onOpenFolder,onRecentFolder,onChecklist,onClose,onImportExample}){
     const sample=availableExamples(catalog);
     const missing=onImportExample?examples.filter(e=>!sample.some(s=>s.key===e.key)):[];
     const [importing,setImporting]=useState(false),[error,setError]=useState('');
@@ -21,7 +21,7 @@ export function Welcome({catalog,active,sources,canManage,isHosted,single,onOpen
     async function install(example){setImporting(true);setError('');try{await onImportExample(example.key);onClose();}catch(e){setError(e.message);}finally{setImporting(false);}}
     async function folder(action){setError('');try{await action();}catch(e){if(e.name!=='AbortError')setError(e.message);}}
     const mine=catalog.filter(plugin=>!examples.some(example=>example.key===plugin.key));
-    const item=(key,title,description,onClick,props={})=><ButtonBase key={key} className="studio-start-item" onClick={onClick} {...props}><PluginBadge name={title} size={26}/><Box sx={{minWidth:0}}><Typography component="span" variant="body2" noWrap sx={{display:'block'}}>{title}</Typography>{description&&<Typography component="span" variant="caption" color="text.secondary" sx={{display:'block'}}>{description}</Typography>}</Box></ButtonBase>;
+    const item=(key,title,description,onClick,{icon,...props}={})=><ButtonBase key={key} className="studio-start-item" onClick={onClick} {...props}><PluginBadge name={title} icon={icon} size={26}/><Box sx={{minWidth:0}}><Typography component="span" variant="body2" noWrap sx={{display:'block'}}>{title}</Typography>{description&&<Typography component="span" variant="caption" color="text.secondary" sx={{display:'block'}}>{description}</Typography>}</Box></ButtonBase>;
     return <Dialog open fullWidth maxWidth="md" onClose={onClose} aria-labelledby="welcome-title">
         <DialogContent className="studio-start">
             <Stack direction="row" spacing={1.5} sx={{alignItems:'center'}}>
@@ -33,6 +33,7 @@ export function Welcome({catalog,active,sources,canManage,isHosted,single,onOpen
                 <Box component="section" aria-labelledby="start-heading">
                     <Typography id="start-heading" variant="subtitle2" component="h3">Start</Typography>
                     <Action Icon={Plus} title="New plugin" description="Pick a starter template and make it yours" primary onClick={onCreate} disabled={!canManage}/>
+                    {isHosted&&<Action Icon={LayoutGrid} title="Plugin gallery" description="Browse ready-made plugins and import the ones you like" onClick={onGallery} disabled={single}/>}
                     {isHosted&&<Action Icon={Github} title="Open from GitHub" description="Paste a link to any public repository" onClick={onRepository} disabled={single}/>}
                     {isHosted&&<Action Icon={Upload} title="Import ZIP" description="A LaraPaper recipe or a workspace backup" onClick={onImport} disabled={single}/>}
                     {isHosted&&<Action Icon={FolderOpen} title="Open folder" description={hosted.canOpenFolder?'Edit files on this computer and save in place':'Needs Chrome or Edge on a computer'} onClick={()=>folder(()=>onOpenFolder())} disabled={!hosted.canOpenFolder}/>}
@@ -40,10 +41,10 @@ export function Welcome({catalog,active,sources,canManage,isHosted,single,onOpen
                 </Box>
                 <Box component="section" aria-labelledby="learn-heading">
                     <Typography id="learn-heading" variant="subtitle2" component="h3">Learn from an example</Typography>
-                    {sample.map(e=>item(e.key,e.title,e.description,()=>{onOpenPlugin(e.plugin);onClose();}))}
+                    {sample.map(e=>item(e.key,e.title,e.description,()=>{onOpenPlugin(e.plugin);onClose();},{icon:e.plugin.icon}))}
                     {missing.map(e=>item(e.key,'Import '+e.title,e.description,()=>install(e),{disabled:importing}))}
                     {mine.length>0&&<><Typography variant="subtitle2" component="h3" sx={{mt:1.5}}>In this workspace</Typography>
-                        <Box className="studio-start-plugins">{mine.map(plugin=>item(plugin.key,plugin.label,plugin.key===active?'Open now':sources[plugin.key]?sources[plugin.key].owner+'/'+sources[plugin.key].repo:null,()=>{onOpenPlugin(plugin);onClose();}))}</Box></>}
+                        <Box className="studio-start-plugins">{mine.map(plugin=>item(plugin.key,plugin.label,plugin.key===active?'Open now':sources[plugin.key]?sources[plugin.key].owner+'/'+sources[plugin.key].repo:null,()=>{onOpenPlugin(plugin);onClose();},{icon:plugin.icon}))}</Box></>}
                 </Box>
             </Box>
             {error&&<Alert severity="error">{error}</Alert>}

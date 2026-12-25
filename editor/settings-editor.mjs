@@ -14,7 +14,7 @@ export function readSettings(source) {
     return { doc, recipe, metadata: recipe ? value : {}, fields, path: recipe ? ['custom_fields'] : [] };
 }
 
-function ensureList(settings) {
+export function ensureList(settings) {
     const { doc, path } = settings;
     if (path.length) {
         if (!doc.getIn(path, true)?.items) doc.setIn(path, YAML.createNode([]));

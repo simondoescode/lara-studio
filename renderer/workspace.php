@@ -60,7 +60,8 @@ function previewWorkspace(
         if (is_file($directory . '/settings.yml')) $add('settings.yml', 'settings', $first);
         elseif (!$hasTransform) $add('Sample settings.yml', 'settings', $first, 'full', $key . '/sample-settings');
         foreach ($plugin['states'] as $state => $info) $add('fixtures/' . basename($info['fixture']), 'data', $key . '/' . $state);
-        $catalog[] = ['key' => (string) $key, 'label' => $plugin['label'], 'states' => $states, 'files' => $entries];
+        $catalog[] = ['key' => (string) $key, 'label' => $plugin['label'], 'states' => $states, 'files' => $entries,
+            'icon' => previewIconData($directory), 'hasThumbnail' => previewImagePath($directory, 'thumbnail') !== null];
     }
     $workspace = ['plugins' => $catalog, 'canManage' => $canManage, 'view' => null];
     if ($templates === []) {

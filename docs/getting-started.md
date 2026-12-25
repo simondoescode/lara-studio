@@ -5,7 +5,7 @@ The editor is a browser-first workspace for **Blade** plugins. It runs a local P
 ## Build your first plugin
 
 1. Open the hosted editor at [GitHub Pages](https://simondoescode.github.io/lara-studio/).
-2. On the start screen, choose **Daily brief** or **Energy dashboard**, create a **New plugin** from a starter, or use **Open from GitHub**. The **Your first plugin** checklist in the sidebar walks through the steps below.
+2. On the start screen, choose **Daily brief** or **Energy dashboard**, create a **New plugin** from a starter, or import one from the **Plugin gallery** or with **Open from GitHub**. The **Your first plugin** checklist in the sidebar walks through the steps below.
 3. Open **Sample JSON** and change a value. The display updates from the draft.
 4. Edit **Blade** and use **Components**, **Data explorer** or **Assets**. Shared styles and markup belong in **Shared**.
 5. Choose **All** in the display toolbar for all four layouts, then change Rendering to 2-bit e-ink.

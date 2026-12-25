@@ -43,7 +43,9 @@ Building a plugin for an e-ink dashboard usually means a slow loop: edit the tem
 
 ## Screenshots
 
-<img src="docs/images/start-screen.png" alt="The start screen with New plugin, Open from GitHub, Import ZIP and Open folder beside the example plugins" width="900">
+<img src="docs/images/start-screen.png" alt="The start screen with New plugin, Plugin gallery, Open from GitHub, Import ZIP and Open folder beside the example plugins" width="900">
+
+<img src="docs/images/plugin-gallery.png" alt="The plugin gallery with thumbnail cards for Family Calendar, Google Photos and Home Assistant, two of them selected" width="900">
 
 <table>
 <tr>
@@ -59,23 +61,24 @@ Building a plugin for an e-ink dashboard usually means a slow loop: edit the tem
 ## Quick start
 
 1. **[Open the editor](https://simondoescode.github.io/lara-studio/).** The first load downloads the PHP runtime, which takes a few seconds.
-2. On the start screen, choose an example, **New plugin** or **Open from GitHub**.
+2. On the start screen, choose an example, **New plugin**, **Plugin gallery** or **Open from GitHub**.
 3. Edit the Blade template or the sample JSON and watch the preview update.
 4. Switch **Rendering** to **2-bit e-ink** and click **All** to see every layout size.
 5. Open **Problems** and run **Validate plugin**, then click **Export** and import the recipe into LaraPaper.
 
 The [getting-started guide](docs/getting-started.md) walks through this in more detail.
 
-## Included plugins
+## Plugin gallery
+
+**Plugin gallery** on the start screen shows ready-made plugins with a thumbnail, an icon and a description. Tick the ones you want and choose **Import**. They come from [lara-studio-plugins](https://github.com/simondoescode/lara-studio-plugins), so new ones appear without a Studio update.
 
 | Plugin | What it shows |
 | --- | --- |
 | **Family Calendar** | Today's events, an hourly forecast and upcoming events, from a Google Calendar iCal feed and Open-Meteo. |
 | **Google Photos** | A photo from a shared album, chosen by a JavaScript transform. |
 | **Home Assistant** | Selected sensor readings in a responsive grid. |
-| **Daily Brief** / **Energy Dashboard** | Self-contained examples with no credentials needed. |
 
-Setup steps for each plugin are in the [user guide](docs/user-guide.md#plugin-files).
+[Setup steps and how to add your own plugin](https://github.com/simondoescode/lara-studio-plugins#readme) are in that repository. **Daily Brief** and **Energy Dashboard** are built into Studio, so there is always something to open offline.
 
 ## Share your plugin
 
@@ -85,7 +88,7 @@ Add a link to your plugin's README so anyone can try it in the browser:
 [![Open in Lara Studio](https://img.shields.io/badge/Open_in-Lara_Studio-ad4518)](https://simondoescode.github.io/lara-studio/?repo=owner/repository)
 ```
 
-Add a folder after the repository name for one plugin out of several, such as `?repo=owner/repository/plugins/clock`. Include a JSON file in `fixtures/` so the preview has data to show.
+Add a folder after the repository name for one plugin out of several, such as `?repo=owner/repository/plugins/clock`. Include a JSON file in `fixtures/` so the preview has data to show. Add an icon and a thumbnail with **Icon and details** in the plugin's **⋯** menu, and people see picture cards instead of a list.
 
 ## Run it locally
 
