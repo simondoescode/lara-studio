@@ -4,6 +4,7 @@
     "require": {
         "php": "^8.4",
         "ext-mbstring": "*",
+        "bnussbau/laravel-trmnl-blade": "^3.4",
         "illuminate/events": "^13.0",
         "illuminate/view": "^13.0",
         "symfony/yaml": "^7.4"

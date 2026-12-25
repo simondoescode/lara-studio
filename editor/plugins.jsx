@@ -1,13 +1,15 @@
-import { useRef, useState } from 'react';
-import { Plus, ChevronLeft, X, Moon, Sun, Menu as MenuIcon, EllipsisVertical, FolderOpen, FolderPlus, Folder, Upload, Download, Archive, RefreshCw, FolderClosed, Pencil, Copy, Trash2, ChevronDown, FileCode, Braces, Settings2, Layers, FileJson } from 'lucide-react';
+import { useState } from 'react';
+import { Plus, ChevronLeft, X, Menu as MenuIcon, EllipsisVertical, FolderOpen, FolderPlus, Folder, Upload, Download, Archive, RefreshCw, FolderClosed, Pencil, Copy, Trash2, ChevronDown, FileCode, Braces, Settings2, Layers, FileJson, Github, Link2, ExternalLink, Save } from 'lucide-react';
 import {
     Alert, Avatar, Badge, Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Divider, Drawer,
     FormControl, FormControlLabel, FormLabel, IconButton, List, ListItem, ListItemButton, ListItemIcon, ListItemText, Menu, MenuItem,
-    Radio, RadioGroup, Stack, Switch, Tabs, Tab, TextField, Tooltip, Typography,
+    Radio, RadioGroup, Stack, Tabs, Tab, TextField, Tooltip, Typography,
 } from '@mui/material';
 import { hslToRgb, rgbToHex } from '@mui/material/styles';
 import { explorerFiles } from './studio.mjs';
 import { hosted, isHosted } from './transport';
+import { StarterGallery } from './starter-gallery';
+import { sourceLabel } from './onboarding.mjs';
 
 const drawerWidth = 300;
 
@@ -36,8 +38,44 @@ export function SidebarToggle({ open, docked, onClick }) {
     </Tooltip>;
 }
 
-export function WorkspaceMenu({ model }) {
-    const input = useRef(null);
+export function ImportDialog({ model, onImported, onClose }) {
+    const [pending, setPending] = useState(false);
+    const [error, setError] = useState('');
+    async function choose(event) {
+        const [file] = event.target.files;
+        event.target.value = '';
+        if (!file) return;
+        setPending(true);
+        setError('');
+        try {
+            onImported(await model.importZip(file));
+        } catch (failure) {
+            setError(failure.message);
+        } finally {
+            setPending(false);
+        }
+    }
+    return <Dialog open onClose={() => { if (!pending) onClose(); }}
+        aria-labelledby="import-zip-title" aria-describedby="import-zip-description" fullWidth maxWidth="xs">
+        <DialogTitle id="import-zip-title">Import ZIP</DialogTitle>
+        <DialogContent>
+            <Stack spacing={2}>
+                <DialogContentText id="import-zip-description">
+                    Add a LaraPaper Blade recipe, a repository download or a workspace backup. You can also drop a ZIP anywhere in the window. Import templates you trust.
+                </DialogContentText>
+                {error && <Alert severity="error">{error}</Alert>}
+            </Stack>
+        </DialogContent>
+        <DialogActions>
+            <Button onClick={onClose} disabled={pending}>Cancel</Button>
+            <Button component="label" variant="contained" disabled={pending} startIcon={<Upload size={16} aria-hidden="true" />}>{pending ? 'Importing…' : 'Choose ZIP'}
+                <input type="file" accept=".zip,application/zip" aria-label="ZIP archive" hidden onChange={choose} />
+            </Button>
+        </DialogActions>
+    </Dialog>;
+}
+
+export function WorkspaceMenu({ model, onRepository, onImport, onSaveAll, onSettings, onStart, onReload }) {
     const [anchor, setAnchor] = useState(null);
     const [pending, setPending] = useState(false);
     const [error, setError] = useState('');
@@ -56,7 +94,9 @@ export function WorkspaceMenu({ model }) {
         }
     }
 
-    const [choosingFile, setChoosingFile] = useState(false);
+    const unsaved = Object.keys(model.drafts).length;
+    const single = Boolean(hosted?.activeFolder?.single);
+    const entry = (Icon, label, action, disabled = false) => <MenuItem disabled={disabled} onClick={() => { setAnchor(null); action(); }}><ListItemIcon><Icon size={18} aria-hidden="true" /></ListItemIcon>{label}</MenuItem>;
     return <Box sx={{ ml: 'auto', flexShrink: 0 }}>
         <Button size="small" startIcon={<Folder size={16} aria-hidden="true" />} endIcon={<EllipsisVertical size={20} aria-hidden="true" />} disabled={pending}
             aria-haspopup="menu" aria-expanded={Boolean(anchor)} onClick={event => {
@@ -66,39 +106,26 @@ export function WorkspaceMenu({ model }) {
             {pending ? 'Working…' : hosted?.activeFolder ? hosted.activeFolder.name : 'Workspace'}
         </Button>
         <Menu anchorEl={anchor} open={Boolean(anchor)} onClose={() => setAnchor(null)}>
+            {entry(Github, 'Open from GitHub', onRepository, single)}
+            {entry(Upload, 'Import ZIP', onImport, single)}
+            <Divider />
             <MenuItem disabled={!hosted?.canOpenFolder} onClick={() => run(() => model.switchFolder(() => hosted.openFolder()))}><ListItemIcon><FolderOpen size={18} aria-hidden="true" /></ListItemIcon>Open folder</MenuItem>
             <MenuItem disabled={!hosted?.canOpenFolder} onClick={() => run(() => model.switchFolder(() => hosted.openFolder(null, true)))}><ListItemIcon><FolderPlus size={18} aria-hidden="true" /></ListItemIcon>Create workspace folder</MenuItem>
             {recent.length > 0 && <MenuItem disabled>Recent folders</MenuItem>}
             {recent.map(item => <MenuItem key={item.id} sx={{ pl: 4 }}
                 onClick={() => run(() => model.switchFolder(() => hosted.openFolder(item)))}><ListItemIcon><Folder size={18} aria-hidden="true" /></ListItemIcon>{item.name}</MenuItem>)}
             <Divider />
-            <MenuItem disabled={Boolean(hosted?.activeFolder?.single)} onClick={() => { setAnchor(null); setChoosingFile(true); }}><ListItemIcon><Upload size={18} aria-hidden="true" /></ListItemIcon>Import ZIP</MenuItem>
+            {entry(Save, unsaved ? 'Save all (' + unsaved + ')' : 'Save all', onSaveAll, !unsaved)}
             <MenuItem onClick={() => run(model.backupWorkspace)}><ListItemIcon><Archive size={18} aria-hidden="true" /></ListItemIcon>Back up workspace</MenuItem>
             {hosted?.activeFolder && <Divider />}
             {hosted?.activeFolder && <MenuItem onClick={() => run(model.reloadFolder)}><ListItemIcon><RefreshCw size={18} aria-hidden="true" /></ListItemIcon>Reload from disk</MenuItem>}
             {hosted?.activeFolder && <MenuItem onClick={() => run(() => model.switchFolder(hosted.closeFolder))}><ListItemIcon><FolderClosed size={18} aria-hidden="true" /></ListItemIcon>Close folder</MenuItem>}
             {!hosted?.canOpenFolder && <MenuItem disabled>Folder access unavailable in this browser</MenuItem>}
+            <Divider />
+            {entry(FileCode, 'Start screen', onStart)}
+            {entry(Settings2, 'Studio settings', onSettings)}
+            {entry(RefreshCw, 'Reload app', onReload)}
         </Menu>
-        <Dialog open={choosingFile} onClose={() => setChoosingFile(false)}
-            aria-labelledby="import-zip-title" aria-describedby="import-zip-description" fullWidth maxWidth="xs">
-            <DialogTitle id="import-zip-title">Import ZIP</DialogTitle>
-            <DialogContent>
-                <DialogContentText id="import-zip-description">
-                    Add a LaraPaper Blade recipe or workspace backup. Import Blade templates you trust.
-                </DialogContentText>
-            </DialogContent>
-            <DialogActions>
-                <Button startIcon={<X size={16} aria-hidden="true" />} onClick={() => setChoosingFile(false)}>Cancel</Button>
-                <Button variant="contained" startIcon={<Upload size={16} aria-hidden="true" />} onClick={() => input.current.click()}>Choose ZIP</Button>
-            </DialogActions>
-        </Dialog>
-        <input ref={input} type="file" accept=".zip,application/zip" aria-label="ZIP archive" hidden onChange={event => {
-            const [file] = event.target.files;
-            event.target.value = '';
-            if (!file) return;
-            setChoosingFile(false);
-            run(() => model.importZip(file));
-        }} />
         <Dialog open={Boolean(error)} onClose={() => setError('')} aria-labelledby="workspace-error-title" fullWidth maxWidth="xs">
             <DialogTitle id="workspace-error-title">Workspace</DialogTitle>
             <DialogContent><Alert severity="error">{error}</Alert></DialogContent>
@@ -107,11 +134,12 @@ export function WorkspaceMenu({ model }) {
     </Box>;
 }
 
-function PluginList({ expanded, catalog, canManage, active, drafts, onOpen, onManage,view,activeSection,activeFile,onOpenFile }) {
+function PluginList({ expanded, sources, onRepository, onImport, onShare, catalog, canManage, active, drafts, onOpen, onManage,view,activeSection,activeFile,onOpenFile }) {
     const [menu, setMenu] = useState(null);
     const [expandedPlugins,setExpandedPlugins]=useState({});
     const [fixtureFolders,setFixtureFolders]=useState({});
     const ids = Object.keys(drafts);
+    const source = menu && hosted?.github ? sources?.[menu.plugin.key] : null;
 
     function choose(mode) {
         const plugin = menu.plugin;
@@ -121,8 +149,12 @@ function PluginList({ expanded, catalog, canManage, active, drafts, onOpen, onMa
 
     return <>
         {expanded && <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', gap: 1, px: 2, pt: 1 }}>
-            <Typography variant="caption" component="h2" fontWeight={700}>PLUGINS</Typography>
-            {canManage && <Button size="small" startIcon={<Plus size={16} aria-hidden="true" />} onClick={() => onManage('create')}>New plugin</Button>}
+            <Typography variant="caption" component="h2" sx={{fontWeight:700}}>PLUGINS</Typography>
+            {canManage && <Stack direction="row" sx={{ alignItems: 'center' }}>
+                {onRepository && <Tooltip title="Open from GitHub"><IconButton size="small" aria-label="Open from GitHub" onClick={() => onRepository()}><Github size={16} aria-hidden="true" /></IconButton></Tooltip>}
+                {onImport && <Tooltip title="Import ZIP"><IconButton size="small" aria-label="Import ZIP" onClick={onImport}><Upload size={16} aria-hidden="true" /></IconButton></Tooltip>}
+                <Button size="small" startIcon={<Plus size={16} aria-hidden="true" />} onClick={() => onManage('create')}>New plugin</Button>
+            </Stack>}
         </Stack>}
         <List aria-label="Plugins" sx={{ px: expanded ? 0 : 0.5 }}>
             {catalog.map(plugin => {
@@ -148,7 +180,7 @@ function PluginList({ expanded, catalog, canManage, active, drafts, onOpen, onMa
                                 anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}>
                                 {expanded?(unfolded?<ChevronDown size={16}/>:<FolderClosed size={16}/>):<PluginBadge name={plugin.label} />}
                             </Badge>
-                            {expanded && <ListItemText primary={plugin.label} secondary={unsaved?'Unsaved draft':undefined}
+                            {expanded && <ListItemText primary={plugin.label} secondary={unsaved?'Unsaved draft':sources?.[plugin.key]?sourceLabel(sources[plugin.key]):undefined}
                                 slotProps={{ primary: { sx: { fontWeight: selected ? 600 : undefined } } }}
                                 sx={{ overflowWrap: 'anywhere', '& .MuiListItemText-primary':{fontSize:'0.78rem'} }} />}
                         </ListItemButton>
@@ -163,24 +195,17 @@ function PluginList({ expanded, catalog, canManage, active, drafts, onOpen, onMa
             {canManage && <MenuItem onClick={() => choose('rename')}><ListItemIcon><Pencil size={18} aria-hidden="true" /></ListItemIcon>Rename</MenuItem>}
             {canManage && <MenuItem onClick={() => choose('duplicate')}><ListItemIcon><Copy size={18} aria-hidden="true" /></ListItemIcon>Duplicate</MenuItem>}
             <MenuItem onClick={() => choose('export')}><ListItemIcon><Download size={18} aria-hidden="true" /></ListItemIcon>Export ZIP</MenuItem>
+            {source && <Divider />}
+            {source && <MenuItem component="a" href={hosted.github.url(source)} target="_blank" rel="noreferrer" onClick={() => setMenu(null)}><ListItemIcon><ExternalLink size={18} aria-hidden="true" /></ListItemIcon>View on GitHub</MenuItem>}
+            {source && <MenuItem onClick={() => { setMenu(null); onShare(source); }}><ListItemIcon><Link2 size={18} aria-hidden="true" /></ListItemIcon>Copy share link</MenuItem>}
+            {source && onRepository && <MenuItem onClick={() => { setMenu(null); onRepository(hosted.github.url(source)); }}><ListItemIcon><Github size={18} aria-hidden="true" /></ListItemIcon>Get a fresh copy</MenuItem>}
+            {source && canManage && <Divider />}
             {canManage && <MenuItem onClick={() => choose('delete')} sx={{ color: 'error.main' }}><ListItemIcon><Trash2 size={18} aria-hidden="true" /></ListItemIcon>Delete</MenuItem>}
         </Menu>
     </>;
 }
 
-export function PluginSidebar({ open, docked, onClose, onToggle, dark, onToggleTheme, onReload, sidebarView='explorer',onSelectView,buildTool='components',onSelectBuildTool,hasView,toolContent,...props }) {
-    const [reloading, setReloading] = useState(false);
-    const [reloadError, setReloadError] = useState('');
-    async function reload() {
-        setReloadError('');
-        setReloading(true);
-        try {
-            await onReload();
-        } catch (error) {
-            setReloadError(error.message || 'Could not reload the app.');
-            setReloading(false);
-        }
-    }
+export function PluginSidebar({ open, docked, onClose, onToggle, footer, sidebarView='explorer',onSelectView,buildTool='components',onSelectBuildTool,hasView,toolContent,...props }) {
     const width = docked && !open ? 0 : drawerWidth;
     return <Drawer variant={docked ? 'permanent' : 'temporary'} ModalProps={{keepMounted:true}} open={open} onClose={onClose}
         sx={docked ? { width, flexShrink: 0 } : undefined}
@@ -192,7 +217,7 @@ export function PluginSidebar({ open, docked, onClose, onToggle, dark, onToggleT
             minHeight: 40, alignItems: 'center', justifyContent: open ? 'space-between' : 'center',
             px: open ? 1.5 : 0, gap: 1,
         }}>
-            {open && <Typography variant="subtitle1" component="div" fontWeight={600} noWrap><span className="studio-explorer-label">{({explorer:'FILES',search:'SEARCH',build:'BUILD'})[sidebarView]}</span></Typography>}
+            {open && <Typography variant="subtitle1" component="div" noWrap sx={{fontWeight:600}}><span className="studio-explorer-label">{({explorer:'FILES',search:'SEARCH',build:'BUILD'})[sidebarView]}</span></Typography>}
             <SidebarToggle open={open} docked={docked} onClick={onToggle} />
         </Stack>
         {!docked&&open&&<TextField select size="small" label="Sidebar view" value={sidebarView} onChange={e=>onSelectView(e.target.value)} sx={{mx:1,mb:1}}>{[['explorer','Files'],['search','Search'],['build','Build']].map(([value,label])=><MenuItem key={value} value={value} disabled={value!=='explorer'&&!hasView}>{label}</MenuItem>)}</TextField>}
@@ -206,34 +231,7 @@ export function PluginSidebar({ open, docked, onClose, onToggle, dark, onToggleT
             <Box hidden={sidebarView!=='explorer'}>{(open || docked) && <PluginList expanded={open} {...props} />}</Box>
             <Box hidden={sidebarView==='explorer'}>{toolContent}</Box>
         </Box>
-        <Divider />
-        {onReload && <Box sx={{ px: open ? 1 : 0, pt: 1 }}>
-            <Tooltip title="Clear app cache and reload" placement={open ? 'top' : 'right'}>
-                <ListItemButton aria-label="Reload app" disabled={reloading} onClick={reload}
-                    sx={{ borderRadius: 1.5, minHeight: 44, justifyContent: open ? 'flex-start' : 'center', px: open ? 1 : 0 }}>
-                    <ListItemIcon sx={{ minWidth: open ? 32 : 0 }}><RefreshCw size={20} aria-hidden="true" /></ListItemIcon>
-                    {open && <ListItemText primary="Reload app" />}
-                </ListItemButton>
-            </Tooltip>
-        </Box>}
-        <Dialog open={reloading || Boolean(reloadError)} aria-labelledby="reload-app-title" fullWidth maxWidth="xs">
-            <DialogTitle id="reload-app-title">Reload app</DialogTitle>
-            <DialogContent>
-                {reloadError ? <Alert severity="error">{reloadError}</Alert>
-                    : <DialogContentText role="status">Refreshing the offline app cache. Your saved plugins and drafts are kept.</DialogContentText>}
-            </DialogContent>
-            {reloadError && <DialogActions><Button onClick={() => setReloadError('')}>Close</Button></DialogActions>}
-        </Dialog>
-        <Box sx={{ display: 'flex', justifyContent: 'center', p: 1 }}>
-            {open ? <FormControlLabel label="Dark mode" labelPlacement="start"
-                sx={{ m: 0, px: 1, width: '100%', justifyContent: 'space-between' }}
-                control={<Switch checked={dark} onChange={onToggleTheme} />} />
-                : <Tooltip title={dark ? 'Switch to light mode' : 'Switch to dark mode'}>
-                    <IconButton aria-label="Dark mode" aria-pressed={dark} onClick={onToggleTheme}>
-                        {dark ? <Sun size={20} aria-hidden="true" /> : <Moon size={20} aria-hidden="true" />}
-                    </IconButton>
-                </Tooltip>}
-        </Box>
+        {open && sidebarView==='explorer' && footer}
     </Drawer>;
 }
 
@@ -242,7 +240,7 @@ function folderName(name) {
         .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 }
 
-export function PluginDialog({ operation, onClose, onStateCreated, model }) {
+export function PluginDialog({ operation, onClose, onStateCreated, onDone, model }) {
     const { mode, plugin, fixtureContent } = operation;
     const stateMode = ['create-state','rename-state','delete-state'].includes(mode);
     const currentState = stateMode ? plugin.states.find(state => state.sample === model.workspace.view?.sample) : null;
@@ -263,10 +261,10 @@ export function PluginDialog({ operation, onClose, onStateCreated, model }) {
     const unsaved = plugin && Object.keys(model.drafts).some(id => id.startsWith(plugin.key + '/'));
     const label = plugin?.label;
     const [title, submitLabel, description] = {
-        create: ['New plugin', 'Create plugin', 'Start with a Blade template, sample JSON, a JavaScript transform and YAML settings.'],
+        create: ['New plugin', 'Create plugin', 'Each starter comes with a Blade template, sample data, a transform and settings.'],
         rename: ['Rename ' + label, 'Rename plugin', 'Renaming moves the plugin’s folder and keeps its files and drafts.'],
         duplicate: ['Duplicate ' + label, 'Duplicate plugin', 'Make a copy of the saved plugin folder, including all sample states.'],
-        export: ['Export ' + label, 'Download ZIP', 'Download the saved templates, settings and transform as a LaraPaper recipe ZIP.'],
+        export: ['Export ' + label, 'Download ZIP', 'Download the templates, settings, transform and samples as a recipe ZIP, ready to import into LaraPaper.'],
         delete: ['Delete ' + label + '?', 'Delete plugin', isHosted
             ? 'This removes the plugin and all its saved files from this browser.'
             : 'This removes plugins/' + plugin?.key + '/ and all its files from the local checkout.'],
@@ -278,14 +276,20 @@ export function PluginDialog({ operation, onClose, onStateCreated, model }) {
     const needsName = !deleting && !exporting;
     const valid = !needsName || (slug.length > 0 && slug.length <= 64 && (mode !== 'rename' || slug !== plugin?.key) && (mode !== 'rename-state' || slug !== currentState?.sample.split('/')[1]));
 
-    async function submit(event) {
+    async function submit(event, saveFirst = exporting && unsaved) {
         event.preventDefault();
         if (!valid || pending) return;
         setPending(true);
         setError('');
         try {
             const fromState = startFrom === 'saved' ? selectedState?.sample.split('/')[1] : undefined;
-            if (exporting) await model.exportPlugin(plugin.key);
+            if (exporting) {
+                if (saveFirst) {
+                    const { failed } = await model.saveAll(plugin.key);
+                    if (failed.length) throw new Error('Could not save ' + failed.map(id => id.slice(plugin.key.length + 1)).join(', ') + '. Open the file to see why, or export the saved version.');
+                }
+                await model.exportPlugin(plugin.key);
+            }
             else {
                 let content;
                 if (addingState && startFrom === 'provided') {
@@ -301,6 +305,7 @@ export function PluginDialog({ operation, onClose, onStateCreated, model }) {
             }
             if (addingState) onStateCreated();
             onClose();
+            onDone?.(mode, name.trim() || label);
         } catch (failure) {
             setError(failure.message);
         } finally {
@@ -308,7 +313,7 @@ export function PluginDialog({ operation, onClose, onStateCreated, model }) {
         }
     }
 
-    return <Dialog open onClose={() => { if (!pending) onClose(); }} fullWidth maxWidth="xs"
+    return <Dialog open onClose={() => { if (!pending) onClose(); }} fullWidth maxWidth={mode === 'create' ? 'sm' : 'xs'}
         aria-labelledby="plugin-dialog-title" aria-describedby="plugin-dialog-note">
         <Box component="form" onSubmit={submit}>
             <DialogTitle id="plugin-dialog-title">{title}</DialogTitle>
@@ -317,15 +322,14 @@ export function PluginDialog({ operation, onClose, onStateCreated, model }) {
                     <DialogContentText id="plugin-dialog-note">
                         {description}
                         {unsaved && deleting && ' Unsaved drafts for this plugin will also be discarded.'}
-                        {unsaved && (duplicating || exporting) && ' Save any drafts you want to include before continuing.'}
+                        {unsaved && duplicating && ' Save any drafts you want to include before continuing.'}
+                        {unsaved && exporting && ' This plugin has unsaved drafts, which will be saved first.'}
                     </DialogContentText>
                     {needsName && <TextField label={stateMode ? 'State name' : 'Plugin name'} value={name} autoFocus fullWidth required size="small" disabled={pending}
                         slotProps={{ htmlInput: { maxLength: 100 } }}
                         helperText={slug ? (stateMode ? 'fixtures/' + slug + '.json' : 'plugins/' + slug + '/') : undefined}
                         onChange={event => { setName(event.target.value); setError(''); }} />}
-                    {mode === 'create' && <TextField select label="Starter template" size="small" fullWidth disabled={pending} value={starter} onChange={event=>setStarter(event.target.value)}>
-                        {[['blank','Blank'],['calendar','Calendar / agenda'],['weather','Weather'],['photo','Photo frame'],['dashboard','Metrics dashboard'],['chart','Bar chart'],['api','API-driven widget']].map(([value,label])=><MenuItem key={value} value={value}>{label}</MenuItem>)}
-                    </TextField>}
+                    {mode === 'create' && <StarterGallery value={starter} onChange={setStarter} disabled={pending} />}
                     {addingState && selectedState && <FormControl disabled={pending}>
                         <FormLabel id="state-starting-data">Starting data</FormLabel>
                         <RadioGroup aria-labelledby="state-starting-data" value={startFrom}
@@ -352,8 +356,9 @@ export function PluginDialog({ operation, onClose, onStateCreated, model }) {
             </DialogContent>
             <DialogActions>
                 <Button type="button" startIcon={<X size={16} aria-hidden="true" />} onClick={onClose} autoFocus={!needsName} disabled={pending}>Cancel</Button>
+                {exporting && unsaved && <Button type="button" disabled={pending} onClick={event => submit(event, false)}>Export saved version</Button>}
                 <Button type="submit" variant="contained" startIcon={<ActionIcon size={16} aria-hidden="true" />} color={deleting ? 'error' : 'primary'} disabled={!valid || pending}>
-                    {pending ? 'Working…' : submitLabel}
+                    {pending ? 'Working…' : exporting && unsaved ? 'Save and export' : submitLabel}
                 </Button>
             </DialogActions>
         </Box>

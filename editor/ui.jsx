@@ -1,7 +1,12 @@
-import { FormControl, InputLabel, MenuItem, Select } from '@mui/material';
+import { FormControl, InputLabel, MenuItem, Select, Typography } from '@mui/material';
 
-export function Picker({ label, id, value, onChange, options, sx }) {
+export function Picker({ label, id, value, onChange, options, sx, inline = false }) {
     const labelId = id + '-label';
+    // Toolbars show the label inside the control, where a floating one would be clipped.
+    if (inline) return <Select id={id} size="small" className="studio-inline-picker" labelId={labelId} value={value} sx={sx} onChange={event => onChange(event.target.value)}
+        startAdornment={<Typography id={labelId} component="span" variant="caption" color="text.secondary">{label}</Typography>}>
+        {options.map(option => <MenuItem key={option.value} value={option.value}>{option.label}</MenuItem>)}
+    </Select>;
     return <FormControl size="small" sx={sx}>
         <InputLabel id={labelId}>{label}</InputLabel>
         <Select id={id} labelId={labelId} label={label} value={value} onChange={event => onChange(event.target.value)}>

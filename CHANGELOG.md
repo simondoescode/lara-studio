@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **Open from GitHub.** Paste a public repository, folder, branch or file link, choose from the Blade plugins it contains and open them in your workspace. Imported plugins remember their source, and `?repo=owner/repository` links open the same picker for other people.
+- Templates can use LaraPaper's `<x-trmnl::…>` components, and `$config` is filled from the defaults in `settings.yml`. Imported plugins that use these components start with the bundled TRMNL 3.4.7 framework.
+- A start screen replaces the four-step text tour, with a short checklist that follows your first plugin from sample data to export.
+- Starter templates are shown as pictures.
+- The display toolbar has one button per layout plus **All**, in place of Single/Compare and Size. The editor has one header row instead of three.
+- **Export** is in the top bar and offers to save drafts first. **Save all** (Ctrl/Command+Shift+S) saves every draft, including files that are not open.
+- Drop a ZIP anywhere in the window to import it. ZIPs downloaded from GitHub open every plugin they contain.
+- Recipes with an empty `static_data` value, as exported by TRMNL for polling plugins, can be imported.
+- The theme switch and **Reload app** moved from the sidebar to the activity rail, Studio settings and the Workspace menu.
 - Renamed the project to Lara Studio. The repository is now `simondoescode/lara-studio` and the hosted editor has moved to https://simondoescode.github.io/lara-studio/.
 - On first visit to the new address, the hosted editor copies saved workspaces, drafts, history, assets and visual test baselines from the old `/larapaper-plugins/` address in the same browser. Existing data at the new address is never overwritten.
 

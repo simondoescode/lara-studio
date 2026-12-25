@@ -50,6 +50,7 @@ test('keyboard shortcuts handle platform modifiers and ignore composition or rep
  assert.equal(shortcutAction({key:'p',ctrlKey:true}),'files');
  assert.equal(shortcutAction({key:'P',metaKey:true,shiftKey:true}),'commands');
  assert.equal(shortcutAction({key:'s',ctrlKey:true}),'save');
+ assert.equal(shortcutAction({key:'S',ctrlKey:true,shiftKey:true}),'save-all');
  assert.equal(shortcutAction({key:'PageDown',altKey:true}),'next');
  assert.equal(shortcutAction({key:'s',ctrlKey:true,isComposing:true}),null);
  assert.equal(shortcutAction({key:'s',ctrlKey:true,altKey:true}),null);

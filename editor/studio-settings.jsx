@@ -1,6 +1,9 @@
-import {Box,Button,Dialog,DialogActions,DialogContent,DialogTitle,FormControl,FormControlLabel,FormLabel,Radio,RadioGroup,Stack,Typography} from '@mui/material';
+import {useState} from 'react';
+import {Alert,Box,Button,Dialog,DialogActions,DialogContent,DialogTitle,FormControl,FormControlLabel,FormLabel,Radio,RadioGroup,Stack,Typography} from '@mui/material';
 import {studioShortcuts} from './studio.mjs';
-export function StudioSettings({mode,onTheme,layout,onDensity,onReset,onClose}){
+export function StudioSettings({mode,onTheme,layout,onDensity,onReset,onReload,onClose}){
+ const [reload,setReload]=useState({});
+ async function refresh(){setReload({pending:true});try{await onReload();}catch(error){setReload({error:error.message||'Could not reload the app.'});}}
  return <Dialog open fullWidth maxWidth="sm" onClose={onClose} aria-labelledby="studio-settings-title">
  <DialogTitle id="studio-settings-title">Studio settings</DialogTitle>
  <DialogContent dividers><Stack spacing={2}>
@@ -14,6 +17,7 @@ export function StudioSettings({mode,onTheme,layout,onDensity,onReset,onClose}){
  <FormControlLabel value="comfortable" control={<Radio size="small"/>} label="Comfortable"/>
  </RadioGroup></FormControl>
  <Box><Typography variant="subtitle2">Workspace layout</Typography><Typography variant="body2" color="text.secondary">Restore workbench, sidebar and developer panel defaults. Files and drafts are unchanged.</Typography><Button size="small" onClick={onReset}>Reset workspace layout</Button></Box>
+ {onReload&&<Box><Typography variant="subtitle2">App updates</Typography><Typography variant="body2" color="text.secondary">Refresh the offline app cache and reload. Your saved plugins and drafts are kept.</Typography><Button size="small" disabled={reload.pending} onClick={refresh}>{reload.pending?'Reloading…':'Reload app'}</Button>{reload.error&&<Alert severity="error">{reload.error}</Alert>}</Box>}
  <Box><Typography variant="subtitle2" sx={{mb:1}}>Keyboard shortcuts</Typography><Box component="dl" className="studio-shortcut-list">{studioShortcuts.map(([key,label])=><Box key={key} component="div"><Typography component="dt" variant="body2">{label}</Typography><Box component="dd"><kbd>{key}</kbd></Box></Box>)}</Box></Box>
  </Stack></DialogContent><DialogActions><Button onClick={onClose}>Done</Button></DialogActions></Dialog>;
 }

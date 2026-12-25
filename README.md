@@ -28,12 +28,14 @@ Building a plugin for an e-ink dashboard usually means a slow loop: edit the tem
 ## Features
 
 - 🖥️ **Live Blade preview.** Real PHP 8.4 and Laravel Blade run in a browser worker, so the preview updates as you type.
+- 🧱 **LaraPaper components.** `<x-trmnl::…>` Blade components and `$config` defaults work as they do on LaraPaper.
 - 🎨 **True e-ink simulation.** ImageMagick (WebAssembly) reproduces 2-bit, four-shade output with optional dithering. Export the result as a PNG.
 - 🧩 **All four layouts side by side.** Full screen, half vertical, half horizontal and quadrant, with overflow detection for each.
 - 🧪 **Sample data and fixtures.** Switch between saved JSON states (busy week, empty album, missing data) to check edge cases.
 - ⚙️ **Transform playground.** Run JavaScript transforms in a sandbox with mocked or live HTTP requests and a built-in request inspector.
 - ✅ **Validation and visual regression.** Check JSON, YAML, JavaScript and every Blade layout, then save screenshot baselines and diff later changes.
 - 📝 **Visual settings editor.** Build custom form fields without hand-writing YAML, and preview the settings form.
+- 🐙 **Open from GitHub.** Paste a link to a public repository and pick from the Blade plugins inside it. Share links open the same plugin for others.
 - 📦 **Import and export recipe ZIPs.** Bring in existing recipes and export ready-to-import ones, including all sample states.
 - 💾 **Your files, your choice.** Work in browser storage, or open a local folder in Chrome or Edge and save straight to disk.
 - ⚡ **A proper workbench.** Command palette, workspace search and replace, file tabs, version history, starter templates, and light and dark themes.
@@ -41,13 +43,15 @@ Building a plugin for an e-ink dashboard usually means a slow loop: edit the tem
 
 ## Screenshots
 
+<img src="docs/images/start-screen.png" alt="The start screen with New plugin, Open from GitHub, Import ZIP and Open folder beside the example plugins" width="900">
+
 <table>
 <tr>
 <td width="50%"><img src="docs/images/compare-eink.png" alt="Compare view showing the Family Calendar in all four layout sizes with 2-bit e-ink rendering"></td>
 <td width="50%"><img src="docs/images/dark-mode.png" alt="Lara Studio in dark mode with the e-ink preview and its PNG export button"></td>
 </tr>
 <tr>
-<td align="center"><b>Compare</b>: every layout size in 2-bit e-ink</td>
+<td align="center"><b>All layouts</b>: every size in 2-bit e-ink</td>
 <td align="center"><b>Dark mode</b>, with one-click PNG export</td>
 </tr>
 </table>
@@ -55,10 +59,10 @@ Building a plugin for an e-ink dashboard usually means a slow loop: edit the tem
 ## Quick start
 
 1. **[Open the editor](https://simondoescode.github.io/lara-studio/).** The first load downloads the PHP runtime, which takes a few seconds.
-2. Pick an example from the sidebar (**Daily Brief**, **Energy Dashboard** or **Family Calendar**), or click **New plugin** to start from a template.
+2. On the start screen, choose an example, **New plugin** or **Open from GitHub**.
 3. Edit the Blade template or the sample JSON and watch the preview update.
-4. Switch **Rendering** to **2-bit e-ink** and click **Compare** to see every layout size.
-5. Run **Validate**, then use **Export ZIP** from the plugin menu and import the recipe into LaraPaper.
+4. Switch **Rendering** to **2-bit e-ink** and click **All** to see every layout size.
+5. Open **Problems** and run **Validate plugin**, then click **Export** and import the recipe into LaraPaper.
 
 The [getting-started guide](docs/getting-started.md) walks through this in more detail.
 
@@ -72,6 +76,16 @@ The [getting-started guide](docs/getting-started.md) walks through this in more 
 | **Daily Brief** / **Energy Dashboard** | Self-contained examples with no credentials needed. |
 
 Setup steps for each plugin are in the [user guide](docs/user-guide.md#plugin-files).
+
+## Share your plugin
+
+Add a link to your plugin's README so anyone can try it in the browser:
+
+```md
+[![Open in Lara Studio](https://img.shields.io/badge/Open_in-Lara_Studio-ad4518)](https://simondoescode.github.io/lara-studio/?repo=owner/repository)
+```
+
+Add a folder after the repository name for one plugin out of several, such as `?repo=owner/repository/plugins/clock`. Include a JSON file in `fixtures/` so the preview has data to show.
 
 ## Run it locally
 
@@ -87,6 +101,7 @@ Then open [http://localhost:8080](http://localhost:8080). To host your own copy,
 ## Good to know
 
 - Browser rendering is close to the device output, but it isn't pixel-identical to a native screenshot. Always do a final check on LaraPaper or your device.
+- **Open from GitHub** works with public repositories and Blade templates. For a private repository, open a local clone as a folder. Liquid plugins are recognised but can't be opened yet.
 - Remote images need CORS permission to show up in e-ink captures.
 - Browser workspaces live in your browser profile. Use **Back up workspace** before clearing site data or switching browsers.
 

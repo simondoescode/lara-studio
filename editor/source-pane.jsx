@@ -1,5 +1,5 @@
 import { useRef, useState, useEffect } from 'react';
-import { GitCompare, EyeOff, RotateCcw, Copy, Save, AlertCircle, Settings2, Code2, WandSparkles, ShieldCheck, BookOpen, History, Trash2, MoreHorizontal } from 'lucide-react';
+import { GitCompare, EyeOff, RotateCcw, Copy, Save, AlertCircle, Settings2, Code2, WandSparkles, BookOpen, History, Trash2, MoreHorizontal } from 'lucide-react';
 import { Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Stack, Tab, Tabs, TextField, Typography, Menu, IconButton, Tooltip, ListItemIcon } from '@mui/material';
 import { CodeEditor } from './code-editor';
 
@@ -88,7 +88,7 @@ function SourceFile({ file, draft, saveStatus, compared, toggleDiff, edit, save,
 
     return <Box className={file.language ? 'source-file is-editable' : 'source-file'}>
         <Stack className="studio-source-toolbar" direction="row" useFlexGap spacing={0.5} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
-            <Typography component="code" variant="body2" className="file-name">{file.name}</Typography>
+            <Typography component="code" variant="body2" className="file-name" title={file.id}><span>{file.id.split('/').slice(0,-1).join(' / ')} / </span>{file.name}</Typography>
             {draft.text !== null && <>
                 {settings && <Button size="small" startIcon={showVisual ? <Code2 size={16} /> : <Settings2 size={16} />}
                     disabled={compared || Boolean(issue) || jump?.file===file.id} onClick={() => setVisual(!visual)}>{showVisual ? 'YAML' : 'Visual editor'}</Button>}
@@ -127,10 +127,9 @@ function SourceFile({ file, draft, saveStatus, compared, toggleDiff, edit, save,
     </Box>;
 }
 
-export function SourcePane({ view, frameworkContext,frameworkIndex,dark, model, tab, setTab, activeFile,fileTabs,onExplorer,onTool,insertTarget,report, jump, setJump, onDeveloper, previewData }) {
+export function SourcePane({ view, frameworkContext,frameworkIndex,dark, model, tab, setTab, activeFile,fileTabs,onExplorer,onTool,insertTarget,report, jump, setJump, previewData }) {
     const snapshots = useRef(new Map());
     const [comparisons, setComparisons] = useState({});
-    const [fileMenu,setFileMenu]=useState(null);
     const section = view.sections.find(item => item.key === tab) ?? view.sections[0];
 
     const empty=tab==='none';
@@ -151,15 +150,8 @@ export function SourcePane({ view, frameworkContext,frameworkIndex,dark, model, 
     }
 
     return <Box component="section" id="source-pane" className="source-pane" aria-labelledby="source-title">
-        <Stack direction="row" alignItems="center" className="studio-editor-heading">
-            <Typography id="source-title" variant="subtitle2" component="h2" fontWeight={600}>Widget setup</Typography><Box sx={{flex:1}}/>
-            <Button size="small" aria-label="Open current plugin file" onClick={event=>setFileMenu(event.currentTarget)}>Open file</Button>
-            <Button size="small" onClick={()=>onDeveloper('transform')}>Playground</Button>
-            <Button size="small" startIcon={<ShieldCheck size={14}/>} onClick={()=>onDeveloper('problems')}>Validate</Button>
-            <Menu anchorEl={fileMenu} open={Boolean(fileMenu)} onClose={()=>setFileMenu(null)}>{view.sections.flatMap(s=>s.files.length?s.files.map(f=><MenuItem key={f.id} onClick={()=>{setFileMenu(null);setTab(s.key,f.id);}}>{f.name}</MenuItem>):[<MenuItem key={s.key} onClick={()=>{setFileMenu(null);setTab(s.key);}}>{s.label}</MenuItem>])}<MenuItem onClick={()=>{setFileMenu(null);onExplorer();}}>Open explorer</MenuItem></Menu>
-        </Stack>
+        <Typography id="source-title" component="h2" className="studio-visually-hidden">Editor</Typography>
         {fileTabs}
-        {!empty&&selected&&<Typography className="studio-breadcrumb" variant="caption" color="text.secondary" noWrap title={selected.id}>{selected.id.split('/').join(' / ')}</Typography>}
         {empty&&<Stack sx={{flex:1,alignItems:'center',justifyContent:'center',gap:1}}><Typography color="text.secondary">No open file selected</Typography><Button onClick={onExplorer}>Open explorer</Button></Stack>}
         {!empty && <Box role="region" id={'panel-' + section.key} aria-label={selected?.name??section.label} className="source-panel">
             {section.note && <Typography variant="body2" color="text.secondary">{section.note}</Typography>}

@@ -82,7 +82,7 @@ export function TransformPlayground({ transform, settings, fixture, applied, onA
             const change = next => setValues(previous => ({ ...previous, [field.key]: next }));
             if (field.type === 'boolean' || field.type === 'checkbox') return <Box key={field.key}>
                 <FormControlLabel label={field.name} control={<Checkbox disabled={busy} checked={value === true || value === 'true' || value === 'yes'} onChange={event => change(event.target.checked)} />} />
-                {field.help && <Typography variant="caption" color="text.secondary" display="block">{field.help}</Typography>}
+                {field.help && <Typography variant="caption" color="text.secondary" sx={{display:'block'}}>{field.help}</Typography>}
             </Box>;
             const multiline = ['text', 'textarea'].includes(field.type);
             return <TextField key={field.key} label={field.name} size="small" fullWidth disabled={busy}
@@ -140,7 +140,7 @@ export function TransformPlayground({ transform, settings, fixture, applied, onA
             <AccordionSummary>
                 <Stack spacing={0.25} sx={{minWidth:0,width:'100%'}}>
                     <Stack direction="row" spacing={1} sx={{alignItems:'center',flexWrap:'wrap'}}>
-                        <Typography variant="caption" color={entry.error || entry.status>=400?'error.main':'success.main'} fontWeight={600}>{entry.status ?? 'Failed'}</Typography>
+                        <Typography variant="caption" color={entry.error || entry.status>=400?'error.main':'success.main'} sx={{fontWeight:600}}>{entry.status ?? 'Failed'}</Typography>
                         <Typography variant="caption">{entry.method} · {entry.mode} · {entry.duration} ms</Typography>
                     </Stack>
                     <Typography variant="caption" sx={{overflowWrap:'anywhere'}}>{entry.url}</Typography>

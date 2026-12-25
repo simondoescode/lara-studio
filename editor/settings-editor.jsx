@@ -62,7 +62,7 @@ function PreviewField({ field, index }) {
     }) : [];
     if (['boolean', 'checkbox'].includes(field.field_type)) return <Box>
         <FormControlLabel label={label} control={<Checkbox checked={value === true || value === 'true' || value === 'yes'} onChange={event => setValue(event.target.checked)} />} />
-        {field.help_text && <Typography display="block" variant="caption" color="text.secondary">{String(field.help_text)}</Typography>}
+        {field.help_text && <Typography variant="caption" color="text.secondary" sx={{display:'block'}}>{String(field.help_text)}</Typography>}
     </Box>;
     const selection = field.field_type === 'select' && options.length > 0;
     const text = scalar(value) ? String(value ?? '') : JSON.stringify(value);

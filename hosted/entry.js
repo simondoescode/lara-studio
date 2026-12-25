@@ -1,6 +1,7 @@
 import { readDrafts, writeDrafts, readFolders, writeFolders, readHistory, updateHistory } from './store.js';
 import { describeFolder } from './folders.js';
 import { reloadApp } from './reload.js';
+import { downloadPlugins, maxSelection, repositoryUrl, scanRepository } from './github.js';
 import { migrateFromPreviousPath } from './migrate.js';
 
 const folderKey = 'larapaper-folder:' + new URL('./', import.meta.url).pathname;
@@ -106,6 +107,8 @@ const draftScope = activeFolder ? 'drafts:' + activeFolder.id : 'drafts';
 globalThis.larapaperHosted = {
     request, readDrafts: () => readDrafts(draftScope), writeDrafts: changes => writeDrafts(changes, draftScope),
     readHistory: () => readHistory(draftScope + ':history'), updateHistory: change => updateHistory(draftScope + ':history', change),
+    readSources: () => readHistory(draftScope + ':sources'), updateSources: change => updateHistory(draftScope + ':sources', change),
+    github: { scan: scanRepository, download: downloadPlugins, url: repositoryUrl, maxSelection },
     baselineScope: draftScope,
     canOpenFolder, activeFolder: activeFolder && { name: activeFolder.name, single: Boolean(activeFolder.single) },
     folderError, openFolder, closeFolder, readFolders, reloadApp,

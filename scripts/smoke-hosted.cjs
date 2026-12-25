@@ -3,6 +3,103 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const screenshotDir=process.env.STUDIO_SCREENSHOTS;
 if(screenshotDir)fs.mkdirSync(screenshotDir,{recursive:true});
+// GitHub is mocked: the real API limits anonymous requests from shared CI addresses.
+const repositoryFiles={
+    'clock/src/full.blade.php':'<x-trmnl::view size="{{ $size }}"><x-trmnl::layout><x-trmnl::title>{{ $config["city"] }} time</x-trmnl::title></x-trmnl::layout><x-trmnl::title-bar title="Wall clock" /></x-trmnl::view>',
+    'clock/src/settings.yml':"---\nstrategy: polling\nstatic_data: ''\nname: Wall Clock\ncustom_fields:\n- keyname: city\n  name: City\n  default: Oslo\n",
+    'weather/full.blade.php':'<h1>{{ $data["temp"] }} degrees</h1>',
+    'weather/fixtures/sunny.json':'{"temp":21}',
+    'old/full.liquid':'{{ liquid }}',
+};
+async function openFromGitHub(browser){
+    const context=await browser.newContext({acceptDownloads:true,viewport:{width:1360,height:850}});
+    const headers={'access-control-allow-origin':'*'};
+    await context.route('https://api.github.com/**',route=>route.request().url().includes('/acme/widgets/')
+        ?route.fulfill({headers,json:{tree:Object.keys(repositoryFiles).map(path=>({type:'blob',mode:'100644',path,size:100}))}})
+        :route.fulfill({status:404,headers,json:{}}));
+    await context.route('https://raw.githubusercontent.com/**',route=>route.fulfill({headers,body:repositoryFiles[new URL(route.request().url()).pathname.split('/').slice(4).join('/')]}));
+    const page=await context.newPage();
+    page.on('pageerror',error=>console.error('Browser error:',error.message));
+    // A share link goes straight to the picker, and imports nothing by itself.
+    await page.goto('http://127.0.0.1:8080/?repo=acme/widgets',{waitUntil:'domcontentloaded'});
+    const dialog=page.getByRole('dialog',{name:'Open from GitHub'});
+    await dialog.getByText(/2 plugins in/).waitFor({timeout:90000});
+    await dialog.getByText('1 Liquid plugin is not listed.',{exact:true}).waitFor();
+    assert.ok(await dialog.getByRole('button',{name:'Open plugin',exact:true}).isDisabled());
+    await dialog.getByRole('checkbox',{name:'Select all'}).check();
+    if(screenshotDir)await page.screenshot({path:screenshotDir+'/open-from-github.png',animations:'disabled'});
+    await dialog.getByRole('button',{name:'Open 2 plugins',exact:true}).click();
+    await page.getByText(/Imported 2 plugins/).waitFor({timeout:90000});
+    await page.getByRole('link',{name:'acme/widgets'}).waitFor();
+    const preview=page.frameLocator('.screen iframe').first();
+    await preview.getByText('Oslo time',{exact:true}).waitFor({timeout:90000});
+    await preview.locator('.title_bar').getByText('Wall clock',{exact:true}).waitFor();
+    if(screenshotDir)await page.screenshot({path:screenshotDir+'/community-plugin.png',animations:'disabled'});
+    // The guided checklist follows what actually happens in the workbench.
+    const checklist=page.getByRole('region',{name:'Your first plugin'});
+    await page.getByRole('button',{name:/^Weather/}).click();
+    await page.getByRole('group',{name:'Weather files'}).getByRole('button',{name:'Open full.blade.php',exact:true}).click();
+    await preview.getByText('21 degrees',{exact:true}).waitFor({timeout:90000});
+    await checklist.getByRole('button',{name:'Change the sample data',exact:true}).click();
+    const editor=page.locator('.source-pane .cm-content');
+    await editor.getByText('21').waitFor();
+    await editor.click();
+    await page.keyboard.press('Control+a');
+    await page.keyboard.insertText('{"temp":5}');
+    await preview.getByText('5 degrees',{exact:true}).waitFor({timeout:90000});
+    await checklist.getByRole('button',{name:'Change the sample data, done'}).waitFor();
+    await checklist.getByRole('button',{name:'See all four layouts',exact:true}).click();
+    assert.equal(await page.locator('.preview-tile').count(),4);
+    await page.getByRole('button',{name:'Full screen',exact:true}).click();
+    assert.equal(await page.locator('.preview-tile').count(),1);
+    // Exporting offers to include the draft rather than silently leaving it out.
+    await page.getByRole('button',{name:'Export plugin',exact:true}).click();
+    const [download]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Save and export',exact:true}).click()]);
+    const zip=fs.readFileSync(await download.path());
+    await page.getByText('Exported Weather.',{exact:true}).waitFor();
+    await page.getByText('No unsaved files',{exact:true}).waitFor();
+    await checklist.getByText('3 of 5',{exact:true}).waitFor();
+    // Dropping a ZIP anywhere imports it, even over the code editor.
+    const transfer=await page.evaluateHandle(bytes=>{const data=new DataTransfer();data.items.add(new File([new Uint8Array(bytes)],'dropped.zip',{type:'application/zip'}));return data;},[...zip]);
+    await page.dispatchEvent('.source-pane','dragenter',{dataTransfer:transfer});
+    await page.getByText('Drop a ZIP to import it',{exact:true}).waitFor();
+    await page.dispatchEvent('.source-pane','drop',{dataTransfer:transfer});
+    await page.getByText('Imported dropped.',{exact:true}).waitFor({timeout:90000});
+    await preview.getByText('5 degrees',{exact:true}).waitFor({timeout:90000});
+    // Where a plugin came from survives a rename and a reload.
+    await page.getByRole('button',{name:'Actions for Weather',exact:true}).click();
+    await page.getByRole('menuitem',{name:'Rename',exact:true}).click();
+    await page.getByRole('textbox',{name:'Plugin name'}).fill('Forecast');
+    await page.getByRole('button',{name:'Rename plugin',exact:true}).click();
+    await page.getByText('Renamed to Forecast.',{exact:true}).waitFor({timeout:90000});
+    await page.reload({waitUntil:'domcontentloaded'});
+    await page.getByRole('button',{name:'Actions for Forecast',exact:true}).click({timeout:90000});
+    assert.equal(await page.getByRole('menuitem',{name:'View on GitHub',exact:true}).getAttribute('href'),'https://github.com/acme/widgets/tree/HEAD/weather');
+    await page.keyboard.press('Escape');
+    // Save all covers drafts in files that are not open.
+    for(const file of ['full.blade.php','shared.blade.php']){
+        await page.getByRole('button',{name:'Actions for Forecast',exact:true}).waitFor();
+        const group=page.getByRole('group',{name:'Forecast files'});
+        if(!await group.count())await page.getByRole('button',{name:/^Forecast/}).click();
+        await group.getByRole('button',{name:'Open '+file,exact:true}).click();
+        await editor.click();
+        await page.keyboard.press('Control+End');
+        await page.keyboard.insertText('\n');
+    }
+    await page.getByText('2 unsaved files',{exact:true}).waitFor();
+    await page.keyboard.press('Control+Shift+s');
+    await page.getByText('Saved 2 files.',{exact:true}).waitFor({timeout:90000});
+    // Problems are explained in the dialog.
+    await page.getByRole('button',{name:'Open from GitHub',exact:true}).click();
+    await dialog.getByRole('textbox',{name:'Repository'}).fill('acme/missing');
+    await dialog.getByRole('button',{name:'Find plugins',exact:true}).click();
+    await dialog.getByText(/Could not find acme\/missing.*private repository/).waitFor();
+    await dialog.getByRole('button',{name:'Cancel',exact:true}).click();
+    await page.setViewportSize({width:390,height:844});
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),'Imported plugin overflows on a phone');
+    await context.close();
+    console.log('Hosted smoke: GitHub import, components, checklist, export, drop and save all passed.');
+}
 (async()=>{
     const browser=await chromium.launch({headless:true});
     try {
@@ -11,13 +108,13 @@ if(screenshotDir)fs.mkdirSync(screenshotDir,{recursive:true});
         await page.goto('http://127.0.0.1:8080/?sample=example-daily-brief/busy',{waitUntil:'domcontentloaded'});
         await page.getByRole('heading',{name:'Build better e-ink plugins'}).waitFor({timeout:90000});
         await page.getByRole('button',{name:'Skip',exact:true}).click();
-        await page.getByRole('heading',{name:'Widget setup'}).waitFor();
+        await page.getByRole('heading',{name:'Editor',exact:true}).waitFor();
         const frame=page.locator('.screen iframe').first();
         await frame.waitFor({timeout:90000});
         await page.frameLocator('.screen iframe').first().getByText('Team catch-up',{exact:true}).waitFor({timeout:90000});
         await page.getByRole('button',{name:'Help and getting started'}).click();
         await page.getByRole('heading',{name:'Build better e-ink plugins'}).waitFor();
-        await page.getByRole('button',{name:/Energy dashboard.*static energy/i}).click();
+        await page.getByRole('dialog').getByRole('button',{name:/Energy dashboard.*static energy/i}).click();
         await page.frameLocator('.screen iframe').first().getByText('Energy overview',{exact:true}).waitFor({timeout:90000});
         assert.ok((await page.title()).includes('Lara Studio'));
         await page.getByRole('button',{name:'Display settings'}).click();
@@ -220,6 +317,7 @@ if(screenshotDir)fs.mkdirSync(screenshotDir,{recursive:true});
         await page.getByRole('button',{name:'Isolated framework runtime',exact:true}).click();
         await page.keyboard.press('Escape');
         await page.getByRole('button',{name:'Reset',exact:true}).click();
+        await openFromGitHub(browser);
         console.log('Hosted smoke: search, command palette, mobile controls and offline reload passed.');
         console.log('Hosted smoke: onboarding, example navigation and browser Blade rendering passed.');
     } finally {await browser.close();}

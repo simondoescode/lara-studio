@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Plus, Square, LayoutGrid, Monitor, Pencil, Trash2, Scan, FlaskConical, SlidersHorizontal, MoreVertical, ZoomIn, ZoomOut, Ruler, Crosshair, Frame } from 'lucide-react';
+import { Plus, Pencil, Trash2, Scan, FlaskConical, SlidersHorizontal, MoreVertical, ZoomIn, ZoomOut, Ruler, Crosshair, Frame } from 'lucide-react';
 import {
     Alert, Box, Button, Card, CardActionArea, LinearProgress, Stack, ToggleButton,
     ToggleButtonGroup, Typography, Menu, MenuItem, IconButton, Popover, Tooltip,
@@ -11,7 +11,7 @@ import { sampleErrorPosition } from './code-editor';
 import { Picker } from './ui';
 import { profiles, deviceProfile, slotDimensions } from './display-profiles.mjs';
 
-import {canvasPreferences,stepZoom,zoomLevels} from './display-canvas.mjs';
+import {canvasPreferences,stepZoom} from './display-canvas.mjs';
 import {Rulers,SafeGuides,PixelInspector,InkStats} from './display-inspector';
 import {offlineFrameworkVersions} from './framework-offline.mjs';
 import {frameworkVersions,frameworkDocument} from './framework.mjs';
@@ -125,11 +125,17 @@ function DeviceFrame({ layout, view, fixture, draftBlade, draftData, shared, dra
     </div>;
 }
 
+function LayoutGlyph({ layout }) {
+    const slots = { full: [[0, 0, 18, 12]], half_vertical: [[0, 0, 8.5, 12]], half_horizontal: [[0, 0, 18, 5.5]], quadrant: [[0, 0, 8.5, 5.5]],
+        all: [[0, 0, 8.5, 5.5], [9.5, 0, 8.5, 5.5], [0, 6.5, 8.5, 5.5], [9.5, 6.5, 8.5, 5.5]] }[layout];
+    return <svg width="22" height="16" viewBox="-2 -2 22 16" aria-hidden="true"><rect x="-1.25" y="-1.25" width="20.5" height="14.5" rx="1.5" fill="none" stroke="currentColor" opacity=".55" />
+        {slots.map(([x, y, width, height]) => <rect key={x + ':' + y} x={x + 0.5} y={y + 0.5} width={width - 1} height={height - 1} fill="currentColor" opacity=".85" />)}</svg>;
+}
+
 export function PreviewPane({
     view, layouts, compare, setCompare, chooseSize, states, chooseState, addState, renameState, deleteState,
-    model, reports, onReport, transformData, testPayload, onClearTest, onOpenTests, displaySettings, setDisplaySettings, frameworkContext,
+    model, reports, onReport, transformData, testPayload, onClearTest, onOpenTests, displaySettings, setDisplaySettings, frameworkContext, mode, setMode,
 }) {
-    const [mode,setMode]=useState('html');
     const {version:framework,local:useLocal,asset:frameworkAsset,choose:chooseFramework}=frameworkContext;
     const [canvas,setCanvas]=useState(()=>{try{return canvasPreferences(localStorage.getItem('larapaper-studio-canvas-v1'));}catch{return canvasPreferences(null);}});
     const [inspectPixels,setInspectPixels]=useState(false);
@@ -147,24 +153,41 @@ export function PreviewPane({
     const [stateAnchor,setStateAnchor]=useState(null);
 
     const profile=deviceProfile(profileId,orientation,depth);
+    const currentLayout=view.layouts.find(layout=>layout.key===view.size);
+    const currentSlot={...currentLayout,...slotDimensions(profile,view.size)};
+    const customised=highlight||framework!=='standalone'||profileId!=='og'||orientation!=='landscape'||depth!==null;
     const fixture = view.sections.find(section => section.key === 'data').files[0];
     const shared = view.sections.find(section => section.key === 'shared')?.files[0];
 
     return <Box component="section" className="preview-pane" aria-labelledby="preview-title">
-        <Stack direction="row" spacing={1} sx={{alignItems:'center',justifyContent:'space-between'}}><Typography id="preview-title" variant="subtitle1" component="h2" fontWeight={600}>Display</Typography><Typography variant="caption" color="text.secondary" noWrap>{profile.width} × {profile.height} · {profile.depth}-bit</Typography></Stack>
+        <Typography id="preview-title" component="h2" className="studio-visually-hidden">Display</Typography>
         <Stack className="studio-display-controls" direction="row" useFlexGap spacing={0.75} sx={{ alignItems: 'center', flexWrap: 'wrap' }}>
-            <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                <Picker label="State" id="state" value={view.sample} onChange={chooseState} sx={{ width: 170 }}
+            <Stack direction="row" sx={{ alignItems: 'center', minWidth: 0 }}>
+                <Picker inline label="State" id="state" value={view.sample} onChange={chooseState} sx={{ maxWidth: 210 }}
                     options={states.map(state => ({ value: state.sample, label: state.label }))} />
                 {view.canAddState && <><Tooltip title="Manage fixture states"><IconButton size="small" aria-label="Manage fixture states" aria-haspopup="menu" aria-expanded={Boolean(stateAnchor)} onClick={e=>setStateAnchor(e.currentTarget)}><MoreVertical size={18}/></IconButton></Tooltip><Menu anchorEl={stateAnchor} open={Boolean(stateAnchor)} onClose={()=>setStateAnchor(null)}>{[[addState,'Add state',Plus],[renameState,'Rename state',Pencil],[deleteState,'Delete state',Trash2]].map(([action,label,Icon])=><MenuItem key={label} disabled={action===deleteState&&states.length<=1} onClick={()=>{setStateAnchor(null);action();}} sx={{gap:1}}><Icon size={16}/>{label}</MenuItem>)}</Menu></>}
             </Stack>
-            <ToggleButtonGroup exclusive size="small" color="primary" value={compare ? 'compare' : 'single'}
-                aria-label="Preview mode" onChange={(_, mode) => { if (mode) setCompare(mode === 'compare'); }}>
-                <ToggleButton value="single" sx={{ gap: 0.75 }}><Square size={16} aria-hidden="true" />Single</ToggleButton>
-                <ToggleButton value="compare" sx={{ gap: 0.75 }}><LayoutGrid size={16} aria-hidden="true" />Compare</ToggleButton>
+            <ToggleButtonGroup exclusive size="small" color="primary" value={compare ? 'all' : view.size} aria-label="Layout"
+                onChange={(_, next) => { if (!next) return; if (next === 'all') setCompare(true); else { setCompare(false); chooseSize(next); } }}>
+                {view.layouts.map(layout => <ToggleButton key={layout.key} value={layout.key} aria-label={layout.label} title={layout.label}><LayoutGlyph layout={layout.key} /></ToggleButton>)}
+                <ToggleButton value="all" title="All layouts side by side" sx={{ gap: 0.75 }}><LayoutGlyph layout="all" />All</ToggleButton>
             </ToggleButtonGroup>
-            <Picker label="Rendering" id="rendering" value={mode} onChange={changeMode} sx={{minWidth:150}} options={[{value:'html',label:'Original HTML'},{value:'gray',label:'Grayscale'},{value:'eink',label:profile.depth+'-bit e-ink'},{value:'comparison',label:'Compare renders'}]}/>
-            <Button size="small" startIcon={<SlidersHorizontal size={16}/>} aria-expanded={Boolean(settingsAnchor)} onClick={e=>setSettingsAnchor(e.currentTarget)}>Display settings{highlight?' •':''}</Button>
+            <Box sx={{ flex: 1 }} />
+            {!compare && <Typography variant="caption" color="text.secondary" noWrap title={currentLayout.label}>{currentSlot.width} × {currentSlot.height}</Typography>}
+        </Stack>
+        <Stack className="studio-canvas-toolbar" direction="row" useFlexGap spacing={0.5} sx={{alignItems:'center',flexWrap:'wrap'}}>
+            <Picker inline label="Rendering" id="rendering" value={mode} onChange={changeMode} options={[{value:'html',label:'Original HTML'},{value:'gray',label:'Grayscale'},{value:'eink',label:profile.depth+'-bit e-ink'},{value:'comparison',label:'Compare renders'}]}/>
+            <Box sx={{flex:1}}/>
+            {!compare&&<Stack direction="row" sx={{alignItems:'center'}}>
+                <Tooltip title="Zoom out"><span><IconButton size="small" aria-label="Zoom out" disabled={canvas.zoom===25} onClick={()=>setCanvas(old=>({...old,zoom:stepZoom(old.zoom,-1)}))}><ZoomOut size={16}/></IconButton></span></Tooltip>
+                <Tooltip title="Fit to window"><Button size="small" color="inherit" aria-label="Fit" sx={{minWidth:44,px:0.5}} onClick={()=>setCanvas(old=>({...old,zoom:'fit'}))}>{canvas.zoom==='fit'?'Fit':canvas.zoom+'%'}</Button></Tooltip>
+                <Tooltip title="Zoom in"><span><IconButton size="small" aria-label="Zoom in" disabled={canvas.zoom===200} onClick={()=>setCanvas(old=>({...old,zoom:stepZoom(old.zoom,1)}))}><ZoomIn size={16}/></IconButton></span></Tooltip>
+            </Stack>}
+            {!compare&&<Tooltip title="Rulers in display pixels"><ToggleButton className="is-wide-only" size="small" value="rulers" selected={canvas.rulers} aria-label="Show rulers" onChange={()=>setCanvas(old=>({...old,rulers:!old.rulers}))}><Ruler size={16}/></ToggleButton></Tooltip>}
+            <Tooltip title="10 pixel safe-area guides"><ToggleButton size="small" value="guides" selected={canvas.guides} aria-label="Show safe-area guides" onChange={()=>setCanvas(old=>({...old,guides:!old.guides}))}><Frame size={16}/></ToggleButton></Tooltip>
+            {!compare&&<Tooltip title="Inspect e-ink pixels and shades"><ToggleButton className="is-wide-only" size="small" value="pixels" selected={inspectPixels} aria-label="Inspect pixels" onChange={togglePixels}><Crosshair size={16}/></ToggleButton></Tooltip>}
+            <Tooltip title="Test with other data"><IconButton size="small" aria-label="Test" onClick={onOpenTests}><FlaskConical size={16}/></IconButton></Tooltip>
+            <Tooltip title="Device, framework and overflow"><IconButton size="small" aria-label="Display settings" color={customised?'primary':'default'} aria-expanded={Boolean(settingsAnchor)} onClick={e=>setSettingsAnchor(e.currentTarget)}><SlidersHorizontal size={16}/></IconButton></Tooltip>
             <Popover anchorEl={settingsAnchor} open={Boolean(settingsAnchor)} onClose={()=>setSettingsAnchor(null)} anchorOrigin={{vertical:'bottom',horizontal:'right'}} transformOrigin={{vertical:'top',horizontal:'right'}}>
                 <Stack spacing={1.5} sx={{p:2,minWidth:240,maxWidth:'calc(100vw - 48px)'}}>
                     <Typography variant="subtitle2">Device and diagnostics</Typography>
@@ -178,20 +201,6 @@ export function PreviewPane({
                     <Button onClick={()=>{setProfileId('og');setOrientation('landscape');setDepth(null);setHighlight(false);}}>Reset device settings</Button>
                 </Stack>
             </Popover>
-            <Button size="small" startIcon={<FlaskConical size={16}/>} onClick={onOpenTests}>Test</Button>
-            {!compare && <Picker label="Size" id="size" value={view.size} onChange={chooseSize} sx={{ width: 160 }}
-                options={view.layouts.map(layout => ({ value: layout.key, label: layout.label }))} />}
-        </Stack>
-        <Stack className="studio-canvas-toolbar" direction="row" alignItems="center" useFlexGap spacing={0.5} flexWrap="wrap">
-            <Tooltip title="Zoom out"><span><IconButton size="small" aria-label="Zoom out" disabled={compare||canvas.zoom===25} onClick={()=>setCanvas(old=>({...old,zoom:stepZoom(old.zoom,-1)}))}><ZoomOut size={16}/></IconButton></span></Tooltip>
-            <Picker label="Zoom" id="canvas-zoom" value={effectiveCanvas.zoom} onChange={zoom=>{if(!compare)setCanvas(old=>({...old,zoom}));}} sx={{minWidth:86}} options={[{value:'fit',label:'Fit'},...zoomLevels.map(n=>({value:n,label:n+'%'}))]}/>
-            <Tooltip title="Zoom in"><span><IconButton size="small" aria-label="Zoom in" disabled={compare||canvas.zoom===200} onClick={()=>setCanvas(old=>({...old,zoom:stepZoom(old.zoom,1)}))}><ZoomIn size={16}/></IconButton></span></Tooltip>
-            <Button size="small" disabled={compare} onClick={()=>setCanvas(old=>({...old,zoom:'fit'}))}>Fit</Button>
-            <Box sx={{flex:1}}/>
-            <Tooltip title="Native display rulers"><span><ToggleButton size="small" value="rulers" selected={canvas.rulers&&!compare} disabled={compare} aria-label="Show rulers" onChange={()=>setCanvas(old=>({...old,rulers:!old.rulers}))}><Ruler size={16}/></ToggleButton></span></Tooltip>
-            <Tooltip title="Illustrative 10 pixel safe-area guides"><ToggleButton size="small" value="guides" selected={canvas.guides} aria-label="Show safe-area guides" onChange={()=>setCanvas(old=>({...old,guides:!old.guides}))}><Frame size={16}/></ToggleButton></Tooltip>
-            <Tooltip title="Inspect actual e-ink capture pixels and shade distribution"><span><ToggleButton size="small" value="pixels" selected={inspectPixels&&!compare} disabled={compare} aria-label="Inspect pixels" onChange={togglePixels}><Crosshair size={16}/></ToggleButton></span></Tooltip>
-            {compare&&<Typography variant="caption" color="text.secondary">Fit · single layout for pixel inspection</Typography>}
         </Stack>
         {testPayload!==undefined && <Alert severity="info" action={<Button size="small" onClick={onClearTest}>Restore data</Button>}>Preview source: test scenario (temporary)</Alert>}
         {testPayload===undefined && transformData !== undefined && <Alert severity="info" sx={{ py: 0 }}>Preview source: transform output (temporary)</Alert>}
@@ -221,9 +230,6 @@ export function PreviewPane({
                 return <figure key={layout.key+'-'+view.plugin} className="preview-tile" data-layout={layout.key}>
                     {frame}
                     {error}
-                    <Typography component="figcaption" variant="caption" color="text.secondary" sx={{ textAlign: 'end', mt: 1 }}>
-                        {layout.width} × {layout.height}
-                    </Typography>
                 </figure>;
             })}
         </div>

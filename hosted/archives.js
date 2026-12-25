@@ -1,4 +1,5 @@
 import { strToU8, unzipSync, zipSync } from 'fflate';
+import { findPlugins } from './discover.js';
 
 const backupMarker = 'larapaper-workspace.json';
 const maxFiles = 2000;
@@ -25,15 +26,22 @@ function readZip(bytes) {
     if (!bytes?.length || bytes.length > maxBytes) throw new Error('Choose a ZIP file under 32 MB.');
     let total = 0;
     let count = 0;
+    const skipped = [];
     try {
-        return unzipSync(bytes, { filter: file => {
+        const entries = unzipSync(bytes, { filter: file => {
             total += file.originalSize;
             if (++count > maxFiles || total > maxBytes) throw new Error('ZIP contents exceed the allowed size.');
-            if (file.name === '__proto__' || !file.name.replace(/\/$/, '').split('/').every(part => pathSegment.test(part))) {
+            const parts = file.name.replace(/\/$/, '').split('/');
+            if (file.name === '__proto__' || parts.some(part => ['', '.', '..'].includes(part) || part.includes('\\'))) {
                 throw new Error('The ZIP contains an unsupported file path.');
             }
-            return !file.name.endsWith('/');
+            if (file.name.endsWith('/') || parts.some(part => part.startsWith('.'))) return false;
+            if (parts.every(part => pathSegment.test(part))) return true;
+            // Repository downloads hold unrelated files; only names inside a plugin have to be valid.
+            skipped.push(file.name);
+            return false;
         } });
+        return { entries, skipped };
     } catch (error) {
         throw new Error('Could not open the ZIP. ' + error.message);
     }
@@ -49,18 +57,31 @@ function availableKey(suggested, taken) {
 }
 
 export function readImport(bytes, filename) {
-    const entries = readZip(bytes);
+    const { entries, skipped } = readZip(bytes);
     if (!entries[backupMarker]) {
+        const name = filename.replace(/\.zip$/i, '');
         const templates = Object.keys(entries).filter(path => /(^|\/)full\.blade\.php$/.test(path));
-        if (templates.length !== 1) throw new Error('Choose a LaraPaper recipe ZIP with one full.blade.php template.');
+        if (!templates.length) {
+            throw new Error(Object.keys(entries).some(path => path.endsWith('.liquid'))
+                ? 'This ZIP contains Liquid templates. Lara Studio opens Blade plugins with a full.blade.php template.'
+                : 'Choose a LaraPaper recipe ZIP with a full.blade.php template.');
+        }
+        if (templates.length > 1) {
+            const tree = Object.entries(entries).map(([path, content]) => ({ type: 'blob', path, size: content.length }));
+            return findPlugins(tree, '', name).plugins.map(plugin => ({
+                name: plugin.name, files: Object.fromEntries(plugin.files.map(file => [file.name, entries[file.path]])),
+            }));
+        }
         const prefix = templates[0].slice(0, -'full.blade.php'.length);
+        if (skipped.some(path => path.startsWith(prefix))) throw new Error('The ZIP contains an unsupported file path.');
         return [{
-            name: filename.replace(/\.zip$/i, ''),
+            name,
             files: Object.fromEntries(Object.entries(entries)
                 .filter(([path]) => path.startsWith(prefix))
                 .map(([path, content]) => [path.slice(prefix.length), content])),
         }];
     }
+    if (skipped.length) throw new Error('The workspace ZIP contains an unsupported file path.');
 
     let manifest;
     try {
@@ -89,9 +110,11 @@ export function firstFixture(files) {
 export function mergeImport(files, imports) {
     const taken = new Set(Object.keys(files).map(path => path.split('/')[0]));
     const combined = { ...files };
+    const keys = [];
     let sample;
     for (const item of imports) {
         const key = availableKey(item.name, taken);
+        keys.push(key);
         const fixture = firstFixture(item.files);
         if (!item.files['full.blade.php'] || !fixture) throw new Error('An imported plugin is missing its template or sample data.');
         for (const [path, bytes] of Object.entries(item.files)) {
@@ -102,5 +125,11 @@ export function mergeImport(files, imports) {
         }
         sample ??= key + '/' + fixture.slice('fixtures/'.length, -'.json'.length);
     }
-    return { combined, sample };
+    return { combined, sample, keys };
+}
+
+// Plugins written for the TRMNL framework look unstyled in a standalone preview.
+export function usesFramework(files) {
+    return Object.entries(files).some(([path, bytes]) => path.endsWith('.blade.php')
+        && /<x-trmnl::|class=["'][^"']*\btitle_bar\b/.test(new TextDecoder().decode(bytes)));
 }
