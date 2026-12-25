@@ -40,7 +40,10 @@ const sidebarKey = 'larapaper-plugins-sidebar';
 const theme = createTheme({
     typography: {fontFamily:'system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',fontSize:13,button:{textTransform:'none',fontWeight:500}},
     shape:{borderRadius:4},
-    components:{MuiButton:{defaultProps:{disableElevation:true},styleOverrides:{root:{minHeight:28}}},MuiTab:{styleOverrides:{root:{minHeight:34,minWidth:0,padding:'6px 12px',textTransform:'none'}}},MuiTabs:{styleOverrides:{root:{minHeight:34}}}},
+    components:{
+        // Fixed tooltips cannot widen the page while the window is being resized.
+        MuiTooltip:{defaultProps:{slotProps:{popper:{popperOptions:{strategy:'fixed'}}}}},
+        MuiButton:{defaultProps:{disableElevation:true},styleOverrides:{root:{minHeight:28}}},MuiTab:{styleOverrides:{root:{minHeight:34,minWidth:0,padding:'6px 12px',textTransform:'none'}}},MuiTabs:{styleOverrides:{root:{minHeight:34}}}},
     colorSchemes: {
         light: {
             palette: {
