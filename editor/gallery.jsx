@@ -3,10 +3,11 @@ import {Alert,Box,Button,Chip,CircularProgress,Dialog,DialogActions,DialogConten
 import {Download,RefreshCw} from 'lucide-react';
 import {hosted} from './transport';
 import {PluginCard} from './plugin-card';
+import {useBusy} from './use-navigation';
 import {filterGallery} from './plugin-details.mjs';
 
 /** Browse the shared plugin repository. Nothing is added until the person chooses. */
-export function Gallery({model,catalog,onImported,onClose}){
+export function Gallery({model,catalog,onImported,onClose,onBusy}){
     const [gallery,setGallery]=useState(null);
     const [chosen,setChosen]=useState([]);
     const [query,setQuery]=useState('');
@@ -28,6 +29,7 @@ export function Gallery({model,catalog,onImported,onClose}){
     const add=()=>run('import',async signal=>onImported(await model.importRepository(gallery,gallery.plugins.filter(plugin=>chosen.includes(plugin.path)),signal)));
     const toggle=path=>setChosen(old=>old.includes(path)?old.filter(item=>item!==path):[...old,path]);
     const importing=busy==='import';
+    useBusy(onBusy,importing);
     const added=new Set(catalog.map(plugin=>model.sources[plugin.key]).filter(source=>source&&source.owner===gallery?.owner&&source.repo===gallery?.repo).map(source=>source.path));
     const categories=[...new Set(gallery?.plugins.flatMap(plugin=>plugin.categories)??[])].sort();
     const shown=filterGallery(gallery?.plugins??[],query,category);

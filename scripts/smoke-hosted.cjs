@@ -100,6 +100,139 @@ async function openFromGitHub(browser){
     await context.close();
     console.log('Hosted smoke: GitHub import, components, checklist, export, drop and save all passed.');
 }
+async function browserNavigation(browser){
+    const context=await browser.newContext({viewport:{width:1360,height:850}});
+    const headers={'access-control-allow-origin':'*'};
+    let release;
+    const held=new Promise(resolve=>{release=resolve;});
+    await context.route('https://api.github.com/**',route=>route.fulfill({headers,json:{tree:Object.keys(repositoryFiles).map(path=>({type:'blob',mode:'100644',path,size:100}))}}));
+    await context.route('https://raw.githubusercontent.com/**',async route=>{
+        const path=new URL(route.request().url()).pathname.split('/').slice(4).join('/');
+        if(path==='index.json')return route.fulfill({headers,json:{version:1,plugins:[]}});
+        await held;
+        return route.fulfill({headers,body:repositoryFiles[path]});
+    });
+    const page=await context.newPage();
+    const errors=[];
+    page.on('pageerror',error=>errors.push(error.message));
+    const back=()=>page.evaluate(()=>history.back()),forward=()=>page.evaluate(()=>history.forward());
+    const steps=()=>page.evaluate(()=>history.length);
+    const at=(name,value)=>page.waitForFunction(([name,value])=>new URLSearchParams(location.search).get(name)===value,[name,value]);
+    const current=name=>page.locator('.studio-file-tab.active').getByText(name,{exact:true}).waitFor();
+    const start=page.getByRole('dialog',{name:'Build better e-ink plugins'}),gallery=page.getByRole('dialog',{name:'Plugin gallery'});
+    await page.goto('http://127.0.0.1:8080/',{waitUntil:'domcontentloaded'});
+    // Back from a screen opened on the start screen returns there.
+    await start.getByRole('button',{name:'Plugin gallery',exact:true}).click({timeout:90000});
+    await at('screen','gallery');
+    await back();
+    await gallery.waitFor({state:'detached'});
+    await start.getByRole('button',{name:'Skip',exact:true}).click();
+    await at('screen',null);
+    const files=page.getByRole('group',{name:'Example Daily Brief files'});
+    const preview=page.locator('.screen iframe').first();
+    await preview.waitFor({timeout:90000});
+    // Rendering an edit must not add steps.
+    const editor=page.locator('.source-pane .cm-content');
+    const before=await steps();
+    for(const text of ['one','two']){
+        await editor.click();
+        await page.keyboard.press('Control+Home');
+        await page.keyboard.insertText('<p>'+text+'</p>');
+        await page.frameLocator('.screen iframe').first().getByText(text,{exact:true}).waitFor({timeout:30000});
+    }
+    assert.equal(await steps(),before,'Preview renders add browser history');
+    // Back and Forward follow the files, and drafts survive.
+    await files.getByRole('button',{name:'Open empty.json',exact:true}).click();
+    await current('empty.json');
+    await at('sample','example-daily-brief/empty');
+    await files.getByRole('button',{name:'Open settings.yml',exact:true}).click();
+    await current('settings.yml');
+    await back();
+    await current('empty.json');
+    await back();
+    await current('full.blade.php');
+    await at('sample','example-daily-brief/busy');
+    await editor.getByText('two').waitFor();
+    await forward();
+    await current('empty.json');
+    assert.match(await page.title(),/Daily Brief/);
+    // Back closes a dialog and stays on the file; Forward does not reopen one that cannot be restored.
+    await page.getByRole('button',{name:'Export plugin',exact:true}).click();
+    const exporting=page.getByRole('dialog',{name:/^Export/});
+    await exporting.waitFor();
+    await back();
+    await exporting.waitFor({state:'detached'});
+    await current('empty.json');
+    await forward();
+    await page.waitForTimeout(300);
+    assert.equal(await page.getByRole('dialog').count(),0);
+    // A refresh keeps the gallery open; closing it does not leave the page.
+    await page.getByRole('button',{name:'Plugin gallery',exact:true}).first().click();
+    await at('screen','gallery');
+    await page.reload({waitUntil:'domcontentloaded'});
+    await gallery.getByRole('button',{name:'Cancel',exact:true}).click({timeout:90000});
+    await at('screen',null);
+    await current('empty.json');
+    // A deleted plugin is passed over.
+    await page.getByRole('button',{name:'Actions for Example Energy Dashboard',exact:true}).waitFor();
+    await page.getByRole('button',{name:/^Example Energy Dashboard/}).click();
+    await page.getByRole('group',{name:'Example Energy Dashboard files'}).getByRole('button',{name:'Open settings.yml',exact:true}).click();
+    await page.waitForFunction(()=>location.search.includes('energy-dashboard%2Fsettings.yml'));
+    await files.or(page.getByRole('button',{name:/^Example Daily Brief/})).first().waitFor();
+    if(!await files.count())await page.getByRole('button',{name:/^Example Daily Brief/}).click();
+    await files.getByRole('button',{name:'Open settings.yml',exact:true}).click();
+    await page.waitForFunction(()=>location.search.includes('daily-brief%2Fsettings.yml'));
+    await page.getByRole('button',{name:'Actions for Example Energy Dashboard',exact:true}).click();
+    await page.getByRole('menuitem',{name:'Delete',exact:true}).click();
+    await page.getByRole('button',{name:'Delete plugin',exact:true}).click();
+    await page.getByText(/^Deleted /).waitFor({timeout:30000});
+    await back();
+    await current('empty.json');
+    // A shared link keeps its address for a refresh, and Back waits for an import.
+    await page.goto('http://127.0.0.1:8080/?repo=acme/widgets',{waitUntil:'domcontentloaded'});
+    const repository=page.getByRole('dialog',{name:'Open from GitHub'});
+    await repository.getByText(/2 plugins in/).waitFor({timeout:90000});
+    await at('repo','acme/widgets');
+    await repository.getByRole('button',{name:'Cancel',exact:true}).click();
+    await at('repo',null);
+    await page.getByRole('button',{name:'Open from GitHub',exact:true}).first().click();
+    await repository.getByRole('textbox',{name:'Repository'}).fill('acme/widgets');
+    await repository.getByRole('button',{name:'Find plugins',exact:true}).click();
+    await repository.getByRole('checkbox',{name:/weather/}).check();
+    await at('repo','acme/widgets');
+    await repository.getByRole('button',{name:'Open plugin',exact:true}).click();
+    await repository.getByRole('button',{name:'Opening…'}).waitFor();
+    await back();
+    await page.waitForTimeout(300);
+    assert.equal(await repository.count(),1,'Back interrupted an import');
+    release();
+    await page.getByText('Imported weather.',{exact:true}).waitFor({timeout:90000});
+    await at('sample','weather/sunny');
+    await back();
+    await page.waitForFunction(()=>location.search.includes('daily-brief'));
+    // On a phone, Back closes the file drawer and returns from code to the preview.
+    await page.setViewportSize({width:390,height:844});
+    const nav=page.getByRole('navigation',{name:'Mobile workspace'});
+    const showing=name=>nav.locator('[aria-pressed="true"]').getByText(name,{exact:true}).waitFor();
+    if(await nav.getByRole('button',{name:'Preview'}).getAttribute('aria-pressed')!=='true')await nav.getByRole('button',{name:'Preview'}).click();
+    await showing('Preview');
+    await nav.getByRole('button',{name:'Files'}).click();
+    const drawer=page.getByRole('heading',{name:'PLUGINS',exact:true});
+    await drawer.waitFor();
+    await back();
+    await drawer.waitFor({state:'hidden'});
+    await showing('Preview');
+    await nav.getByRole('button',{name:'Code'}).click();
+    await showing('Code');
+    await page.reload({waitUntil:'domcontentloaded'});
+    await nav.waitFor({timeout:90000});
+    await showing('Code');
+    await back();
+    await showing('Preview');
+    assert.deepEqual(errors,[]);
+    await context.close();
+    console.log('Hosted smoke: Back, Forward, refresh and shared links all passed.');
+}
 const icon='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" rx="10"/></svg>';
 const galleryFiles={
     'plugins/family-calendar/full.blade.php':'<h1>{{ $data["title"] }}</h1>',
@@ -411,6 +544,7 @@ async function pluginGallery(browser){
         await page.getByRole('button',{name:'Reset',exact:true}).click();
         await openFromGitHub(browser);
         await pluginGallery(browser);
+        await browserNavigation(browser);
         console.log('Hosted smoke: search, command palette, mobile controls and offline reload passed.');
         console.log('Hosted smoke: onboarding, example navigation and browser Blade rendering passed.');
     } finally {await browser.close();}

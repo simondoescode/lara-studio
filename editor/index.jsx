@@ -28,7 +28,9 @@ import { checklistKey, checklistSteps, completeStep, importSummary, restoreCheck
 import { onboardingKey, version } from './release.mjs';
 
 import { Divider } from './ui';
-import { route, useWorkspace, fileDraft } from './workspace';
+import { useWorkspace, fileDraft } from './workspace';
+import { readEntry } from './navigation.mjs';
+import { useNavigation } from './use-navigation';
 import { hosted, isHosted } from './transport';
 import '@fontsource/roboto/latin-300.css';
 import '@fontsource/roboto/latin-400.css';
@@ -37,7 +39,9 @@ import '@fontsource/roboto/latin-700.css';
 import './editor.css';
 
 const query = new URLSearchParams(window.location.search);
-const linkedRepository = isHosted ? query.get('repo') : null;
+const linkedRepository = isHosted ? query.get('repo') ?? (query.get('screen') === 'repo' ? '' : null) : null;
+const linkedScreen = query.get('screen');
+const savedEntry = readEntry(history.state);
 const themeKey = 'larapaper-theme';
 const sidebarKey = 'larapaper-plugins-sidebar';
 const theme = createTheme({
@@ -119,7 +123,7 @@ function App() {
     const {share,focus,density}=layout;
     const setShare=share=>setLayout(old=>({...old,share}));
     const setFocus=focus=>setLayout(old=>({...old,focus}));
-    const [mobileView,setMobileView]=useState('preview');
+    const [mobileView,setMobileView]=useState(savedEntry?.place.show==='code'?'code':'preview');
     const narrow=useMediaQuery('(max-width:767px)');
     useEffect(()=>remember(layoutKey,JSON.stringify(layout)),[layout]);
     const docked = useMediaQuery('(min-width:1100px)');
@@ -149,13 +153,16 @@ function App() {
     function selectSidebar(name){if(sidebarOpen&&sidebarView===name)toggleSidebar();else openSidebar(name);}
     function insertSnippet(value){if(loading||!bladeSelected||insertTarget.current?.id!==activeFile.id||!insertTarget.current.insert(value)){setInsertNotice('Open an editable Blade file and exit diff mode before inserting.');return;}setInsertNotice('Inserted into '+activeFile.name+' · unsaved draft');if(!docked){setMobileOpen(false);setMobileView('code');}if(focus==='preview')setFocus('workbench');}
     const [returning]=useState(()=>storage(onboardingKey)==='seen');
-    const [welcome,setWelcome]=useState(()=>!returning&&!linkedRepository);
+    const [welcome,setWelcome]=useState(()=>linkedRepository===null&&(linkedScreen==='start'||(!returning&&linkedScreen!=='gallery')));
     function closeWelcome(){remember(onboardingKey,'seen');setWelcome(false);}
     const [renderMode,setRenderMode]=useState('html');
     // null is closed; a string is open with that address already filled in.
     const [repository,setRepository]=useState(linkedRepository);
+    // The repository last listed in that dialog, so a refresh lists it again.
+    const [foundRepository,setFoundRepository]=useState(null);
     const [importing,setImporting]=useState(false);
-    const [gallery,setGallery]=useState(false);
+    const [gallery,setGallery]=useState(isHosted&&linkedRepository===null&&linkedScreen==='gallery');
+    const [busy,setBusy]=useState(false);
     const [toast,setToast]=useState(null);
     const notify=(message,action)=>setToast({id:Date.now(),message,action});
     const [checklist,setChecklist]=useState(()=>restoreChecklist(storage(checklistKey),returning));
@@ -167,6 +174,43 @@ function App() {
     useEffect(()=>{if(renderMode==='eink'||renderMode==='comparison')complete('eink');},[renderMode]);
     const canImport=isHosted&&Boolean(workspace?.canManage)&&!hosted.activeFolder?.single;
     useEffect(()=>{if(workspace&&repository!==null&&!canImport){setRepository(null);notify('Open a browser workspace or a folder of plugins to add this repository.');}},[Boolean(workspace),repository,canImport]);
+    useEffect(()=>{if(workspace&&gallery&&!canImport){setGallery(false);notify('Open a browser workspace or a folder of plugins to add more.');}},[Boolean(workspace),gallery,canImport]);
+    useEffect(()=>setFoundRepository(null),[repository]);
+    useEffect(()=>{document.title=(active?active.label+' · ':'')+'Lara Studio';},[active?.label]);
+    // Hosted drafts are stored as you type. Anywhere else, closing the page would lose them.
+    const losesDrafts=Object.keys(model.drafts).length>0&&(!isHosted||Boolean(model.draftError));
+    useEffect(()=>{
+        if(!losesDrafts)return;
+        const warn=event=>event.preventDefault();
+        window.addEventListener('beforeunload',warn);
+        return()=>window.removeEventListener('beforeunload',warn);
+    },[losesDrafts]);
+    const screen=operation?'dialog':repository!==null?'repo':gallery?'gallery':importing?'import':tool==='settings'?'settings':tool?'tool':welcome?'start':mobileOpen&&!docked?'files':null;
+    const navigation=useNavigation({
+        now:workspace?{screen,place:{sample:view?.sample??'',size:view?.size??'full',section:tab,file:activeFile?.id??null,compare,
+            show:narrow?mobileView:null,repo:repository===null?'':foundRepository??repository}}:null,
+        // A workspace can be empty; otherwise the plugin and its sample must still exist.
+        available:({place,stack})=>(place.sample?catalog.some(plugin=>plugin.states.some(state=>state.sample===place.sample)):!catalog.length)
+            &&(canImport||!['repo','gallery','import'].includes(stack.at(-1)))&&(!docked||stack.at(-1)!=='files'),
+        busy,
+        onVisit:async({place,stack},current)=>{
+            const top=stack.at(-1)??null;
+            if(top==='start')setWelcome(true);else if(welcome)closeWelcome();
+            setOperation(null);
+            setRepository(top==='repo'?place.repo??'':null);
+            setGallery(top==='gallery');
+            setImporting(top==='import');
+            setTool(top==='settings'?'settings':null);
+            setMobileOpen(!docked&&stack.includes('files'));
+            if(place.sample&&(loading||place.sample!==view?.sample||place.size!==view?.size)&&!await model.load(place.sample,place.size))return;
+            if(!current())return;
+            setCompare(place.compare);
+            setJump(null);
+            setTab(place.section);
+            setSelectedFile(place.file);
+            if(narrow&&place.show)setMobileView(place.show);
+        },
+    });
     function openRepository(address=''){
         if(!canImport){notify('Open a browser workspace or a folder of plugins to add more.');return;}
         closeWelcome();setImporting(false);setRepository(address);
@@ -240,14 +284,6 @@ function App() {
     };
     useEffect(()=>{const listener=e=>shortcutHandler.current?.(e);window.addEventListener('keydown',listener,true);return()=>window.removeEventListener('keydown',listener,true);},[]);
 
-    useEffect(() => {
-        if (!workspace) return;
-        const parameters = view ? { sample: view.sample, size: view.size } : {};
-        if (compare) parameters.compare = '1';
-        if(view){parameters.section=tab;if(activeFile)parameters.file=activeFile.id;}
-        history.replaceState(null, '', route(parameters));
-    }, [workspace, view, compare, tab, selectedFile]);
-
     const onReport = useCallback((key, report) => {
         setReports(previous => ({ ...previous, [key]: report }));
         if(!report.pending){const at=Date.now();setOutput(old=>appendRenderOutput(old,key,report,at));}
@@ -268,13 +304,18 @@ function App() {
         model.load(sample, size);
     }
 
+    /** Opens a file as one step in browser history, even when its plugin has to load first. */
+    async function navigateTo(entry,reload=false) {
+        const token=navigation.begin();
+        try{
+            if((reload||entry.sample!==view?.sample||entry.size!==view?.size)&&!await model.load(entry.sample,entry.size))return false;
+            chooseTab(entry.section,entry.id);
+            return true;
+        }finally{navigation.end(token);}
+    }
     async function openWorkspaceTab(entry) {
         if(loading)return false;
-        if(entry.sample!==view?.sample||entry.size!==view?.size){
-            if(!await model.load(entry.sample,entry.size))return false;
-        }
-        chooseTab(entry.section,entry.id);
-        return true;
+        return navigateTo(entry);
     }
     async function closeWorkspaceTab(entry) {
         if(loading)return;
@@ -320,8 +361,8 @@ function App() {
 
     async function openSearchResult(match){
         const file=match.file;
-        if(await model.load(file.sample,file.size)){
-            chooseTab(file.section,file.id);setJump({file:file.id,line:match.line,column:match.column});if(!docked)setMobileOpen(false);
+        if(await navigateTo(file,true)){
+            setJump({file:file.id,line:match.line,column:match.column});if(!docked)setMobileOpen(false);
         }
     }
     async function jumpToProblem(key,error){
@@ -436,13 +477,13 @@ function App() {
             <StudioStatus view={view} model={model} report={sourceReport} online={online} isHosted={isHosted} folder={folder} version={version} tab={tab} onProblems={()=>openDeveloper('problems')}/>
         </Box>
         {workspace&&!loading&&welcome&&<Welcome catalog={catalog} active={view?.plugin} sources={model.sources} single={Boolean(hosted?.activeFolder?.single)} onGallery={openGallery} onRepository={()=>openRepository()} onImport={openImport} onOpenFolder={()=>model.switchFolder(()=>hosted.openFolder())} onRecentFolder={entry=>model.switchFolder(()=>hosted.openFolder(entry))} onChecklist={showChecklist} canManage={workspace.canManage} isHosted={isHosted} onOpenPlugin={openPlugin} onImportExample={isHosted&&workspace.canManage?async key=>{const response=await fetch(new URL('examples/'+key+'.zip',window.location.href));if(!response.ok)throw new Error('Could not download the example recipe.');const file=new File([await response.blob()],key+'.zip',{type:'application/zip'});await model.importZip(file);}:undefined} onCreate={()=>{closeWelcome();manage('create');}} onClose={closeWelcome}/>}
-        {workspace&&repository!==null&&(canImport?<OpenRepository key={repository} initial={repository} model={model} onImported={finishImport} onClose={()=>setRepository(null)}/>:null)}
-        {gallery&&workspace&&canImport&&<Gallery model={model} catalog={catalog} onImported={finishImport} onClose={()=>setGallery(false)}/>}
-        {importing&&<ImportDialog model={model} onImported={finishImport} onClose={()=>setImporting(false)}/>}
+        {workspace&&repository!==null&&(canImport?<OpenRepository key={repository} initial={repository} onFound={setFoundRepository} onBusy={setBusy} model={model} onImported={finishImport} onClose={()=>setRepository(null)}/>:null)}
+        {gallery&&workspace&&canImport&&<Gallery onBusy={setBusy} model={model} catalog={catalog} onImported={finishImport} onClose={()=>setGallery(false)}/>}
+        {importing&&<ImportDialog onBusy={setBusy} model={model} onImported={finishImport} onClose={()=>setImporting(false)}/>}
         {isHosted&&<DropImport enabled={canImport&&!operation&&!gallery&&repository===null} onDrop={dropImport}/>}
         <Toast toast={toast} onClose={()=>setToast(null)}/>
-        {operation?.mode==='details'&&<PluginDetails plugin={operation.plugin} sample={operation.plugin.key===view?.plugin?view.sample:operation.plugin.states[0].sample} model={model} onSaved={()=>{setOperation(null);complete('details');notify('Saved the icon and details.');}} onClose={()=>setOperation(null)}/>}
-        {operation && operation.mode!=='details' && <PluginDialog operation={operation} model={model} onGallery={canImport?()=>{setOperation(null);openGallery();}:undefined}
+        {operation?.mode==='details'&&<PluginDetails onBusy={setBusy} plugin={operation.plugin} sample={operation.plugin.key===view?.plugin?view.sample:operation.plugin.states[0].sample} model={model} onSaved={()=>{setOperation(null);complete('details');notify('Saved the icon and details.');}} onClose={()=>setOperation(null)}/>}
+        {operation && operation.mode!=='details' && <PluginDialog onBusy={setBusy} operation={operation} model={model} onGallery={canImport?()=>{setOperation(null);openGallery();}:undefined}
             onDone={finishOperation} onStateCreated={() => chooseTab('data')} onClose={() => setOperation(null)} />}
     </Box>;
 }

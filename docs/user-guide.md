@@ -34,6 +34,8 @@ Lara Studio lists every folder with a `full.blade.php` template. Select up to 20
 
 The plugin's **⋯** menu then offers **View on GitHub**, **Copy share link** and **Get a fresh copy**, which adds the current version beside yours. A share link has the form `?repo=owner/repository/folder` and opens the same list for someone else.
 
+The browser's Back and Forward buttons move between the files you opened, and Back closes an open dialog. `?screen=gallery` links to the plugin gallery.
+
 If a plugin arrives without sample data, add JSON that matches its data source under **Sample JSON**. Only public repositories can be opened, because Lara Studio has no GitHub sign-in: for a private one, open a local clone with **Open folder**. GitHub allows 60 anonymous requests an hour from one connection, and each search uses at least one. Liquid templates are not supported.
 
 Plugins with an `icon` or `thumbnail` image beside `full.blade.php` are shown as cards, with the name and description from `settings.yml`.

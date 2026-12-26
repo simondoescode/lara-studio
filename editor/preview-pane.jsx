@@ -104,7 +104,8 @@ function DeviceFrame({ layout, view, fixture, draftBlade, draftData, shared, dra
                     <div className="screen" ref={screen}>
                         {output?.html !== undefined && !frameworkAsset?.pending && !frameworkAsset?.error && !runtime.pending && !runtime.error && (mode!=='html'||highlight||framework!=='standalone'
                             ? <EinkPreview key={captureKey} html={runtime.html} title={title} width={width} height={height} scale={scale} compare={compare} mode={mode} depth={profile.depth} highlight={highlight} onFrameworkStatus={framework!=='standalone'?status=>setFrameworkStatus({key:captureKey,status}):undefined} onCapture={data=>setCapture({key:captureKey,data})} onInspection={data=>setInspection({key:captureKey,data})}/>
-                            : <iframe title={title} srcDoc={output.html} width={width} height={height}
+                            // A new frame per render: reusing one adds a step to the browser's Back button every time.
+                            : <iframe key={output.html} title={title} srcDoc={output.html} width={width} height={height}
                             sandbox={isHosted ? '' : undefined} referrerPolicy={isHosted ? 'no-referrer' : undefined}
                             tabIndex={compare ? -1 : undefined}
                             style={{ transform: 'scale(' + scale + ')' }} />)}
