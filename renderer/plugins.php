@@ -207,6 +207,10 @@ function updatePreviewPlugins(string $directory, array $plugins): never
     if ($action === 'create' && (!is_string($starter) || !in_array($starter, ['blank','calendar','weather','photo','dashboard','chart','api'], true))) {
         draftError('Choose a valid starter template.', 422);
     }
+    $icon = $action === 'create' ? $request['icon'] ?? null : null;
+    if ($icon !== null) {
+        checkPluginImage('icon', $icon);
+    }
     $result = [];
     if (in_array($action, ['rename-state','delete-state'], true)) {
         $states = $plugins[$key]['states'];
@@ -253,6 +257,9 @@ function updatePreviewPlugins(string $directory, array $plugins): never
             if (!createPreviewPlugin($stage, $target, $owner, $group, $starter)) {
                 removePluginDirectory($stage);
                 draftError('Could not create the starter files in the plugins directory.', 500);
+            }
+            if ($icon !== null) {
+                savePluginDetails($target, ['icon' => $icon]);
             }
             $result['sample'] = $slug . '/sample';
         } elseif ($action === 'duplicate') {

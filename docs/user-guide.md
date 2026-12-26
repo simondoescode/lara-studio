@@ -44,6 +44,8 @@ Plugins with an `icon` or `thumbnail` image beside `full.blade.php` are shown as
 
 ## Icon and details
 
+A new plugin gets an icon that matches its starter; choose **Change icon** while creating it to pick another.
+
 Choose **Icon and details** in a plugin's **⋯** menu to add or change:
 
 - **Icon.** Pick one of the built-in [Lucide](https://lucide.dev) drawings, or upload an SVG up to 100 KB, PNG, JPEG or WebP. Other images are scaled to a small square. An SVG cannot contain scripts or outside links.

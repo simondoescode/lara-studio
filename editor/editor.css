@@ -503,6 +503,7 @@
 .studio-thumbnail { position:relative; display:grid; place-items:center; flex-shrink:0; aspect-ratio:5/3; overflow:hidden; background:#f7f4ec; color:#5e594f; border:1px solid var(--mui-palette-divider); }
 .studio-card .studio-thumbnail { border-width:0 0 1px; }
 .studio-thumbnail > img:not(.studio-plugin-icon) { width:100%; height:100%; object-fit:cover; display:block; }
+.studio-new-icon { display:grid; place-items:center; width:40px; height:40px; flex-shrink:0; border-radius:20%; background:#24231f; color:#f7f4ec; }
 .studio-icon-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(38px,1fr)); gap:2px; max-height:172px; overflow-y:auto; margin-top:8px; scrollbar-width:thin; }
 .studio-icon-grid .MuiIconButton-root { border-radius:4px; height:38px; }
 .studio-starters { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:8px; }

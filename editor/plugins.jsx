@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Plus, ChevronLeft, X, Menu as MenuIcon, EllipsisVertical, FolderOpen, FolderPlus, Folder, Upload, Download, Archive, RefreshCw, FolderClosed, Pencil, Copy, Trash2, ChevronDown, FileCode, Braces, Settings2, Layers, FileJson, Github, Link2, ExternalLink, Save, Image, LayoutGrid } from 'lucide-react';
 import {
     Alert, Badge, Box, Button, Dialog, DialogActions, DialogContent, DialogContentText, DialogTitle, Divider, Drawer,
@@ -8,6 +8,9 @@ import {
 import { explorerFiles } from './studio.mjs';
 import { hosted, isHosted } from './transport';
 import { PluginBadge } from './plugin-badge';
+import { IconPicker } from './icon-picker';
+import { pluginIcons, starterIcons } from './plugin-icons.mjs';
+import { iconTile, toBase64 } from './plugin-details.mjs';
 import { StarterGallery } from './starter-gallery';
 import { sourceLabel } from './onboarding.mjs';
 
@@ -229,11 +232,17 @@ function folderName(name) {
         .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 }
 
-export function PluginDialog({ operation, onClose, onStateCreated, onDone, model }) {
+export function PluginDialog({ operation, onClose, onGallery, onStateCreated, onDone, model }) {
     const { mode, plugin, fixtureContent } = operation;
     const stateMode = ['create-state','rename-state','delete-state'].includes(mode);
     const currentState = stateMode ? plugin.states.find(state => state.sample === model.workspace.view?.sample) : null;
     const [starter, setStarter] = useState('blank');
+    // Until someone picks an icon, it follows the starter.
+    const [pickedIcon, setPickedIcon] = useState(null);
+    const [pickingIcon, setPickingIcon] = useState(false);
+    const iconPreview = useRef(null);
+    const iconName = pickedIcon ?? starterIcons[starter];
+    const NewIcon = pluginIcons.find(([name]) => name === iconName)[2];
     const [provided, setProvided] = useState(fixtureContent ?? '');
     const [fileError, setFileError] = useState('');
     const duplicating = mode === 'duplicate';
@@ -290,7 +299,8 @@ export function PluginDialog({ operation, onClose, onStateCreated, onDone, model
                     const file = model.workspace.view.sections.find(section=>section.key==='data')?.files[0];
                     content = model.drafts[file?.id]?.text ?? file?.text;
                 }
-                await model.manage(mode, plugin?.key, needsName ? slug : undefined, fromState, {starter,content});
+                await model.manage(mode, plugin?.key, needsName ? slug : undefined, fromState, {starter,content,
+                    icon: mode === 'create' ? toBase64(new TextEncoder().encode(iconTile(iconPreview.current.querySelector('svg').innerHTML))) : undefined});
             }
             if (addingState) onStateCreated();
             onClose();
@@ -318,7 +328,14 @@ export function PluginDialog({ operation, onClose, onStateCreated, onDone, model
                         slotProps={{ htmlInput: { maxLength: 100 } }}
                         helperText={slug ? (stateMode ? 'fixtures/' + slug + '.json' : 'plugins/' + slug + '/') : undefined}
                         onChange={event => { setName(event.target.value); setError(''); }} />}
+                    {mode === 'create' && <Stack direction="row" spacing={1.5} sx={{ alignItems: 'center' }}>
+                        <Box ref={iconPreview} className="studio-new-icon" aria-hidden="true"><NewIcon size={22} /></Box>
+                        <Typography variant="body2" sx={{ flex: 1 }}>Icon: {iconName}</Typography>
+                        <Button size="small" disabled={pending} aria-expanded={pickingIcon} onClick={() => setPickingIcon(!pickingIcon)}>{pickingIcon ? 'Done' : 'Change icon'}</Button>
+                    </Stack>}
+                    {mode === 'create' && pickingIcon && <IconPicker selected={iconName} disabled={pending} onPick={setPickedIcon} />}
                     {mode === 'create' && <StarterGallery value={starter} onChange={setStarter} disabled={pending} />}
+                    {mode === 'create' && onGallery && <Button size="small" disabled={pending} startIcon={<LayoutGrid size={16} aria-hidden="true" />} onClick={onGallery} sx={{ alignSelf: 'flex-start' }}>Start from a gallery plugin instead</Button>}
                     {addingState && selectedState && <FormControl disabled={pending}>
                         <FormLabel id="state-starting-data">Starting data</FormLabel>
                         <RadioGroup aria-labelledby="state-starting-data" value={startFrom}

@@ -5,7 +5,7 @@ import {route} from './workspace';
 import {previewRequest} from './transport';
 import {useFrameworkContext} from './framework-context';
 import {PluginBadge} from './plugin-badge';
-import {pluginIcons} from './plugin-icons.mjs';
+import {IconPicker} from './icon-picker';
 import {capturePreview,prepareIcon,prepareThumbnail} from './plugin-images.mjs';
 import {categories,descriptionLimit,iconTile,readDetails,toBase64,updateDetails} from './plugin-details.mjs';
 
@@ -19,7 +19,6 @@ export function PluginDetails({plugin,sample,model,onSaved,onClose}){
     const [savedThumbnail,setSavedThumbnail]=useState(null);
     const [settings,setSettings]=useState(null);
     const [details,setDetails]=useState({description:'',categories:[],author:''});
-    const [query,setQuery]=useState('');
     const [busy,setBusy]=useState('');
     const [error,setError]=useState('');
     const [settingsNote,setSettingsNote]=useState('');
@@ -53,8 +52,7 @@ export function PluginDetails({plugin,sample,model,onSaved,onClose}){
         event.target.value='';
         if(file)run('image',async()=>{const image=await prepare(file);if(live.current)set(image);});
     }
-    function pick(event){
-        const drawing=event.currentTarget.querySelector('svg').innerHTML;
+    function pick(_,drawing){
         setError('');setIcon({bytes:new TextEncoder().encode(iconTile(drawing)),type:'image/svg+xml'});
     }
     const capture=()=>run('capture',async()=>{
@@ -83,7 +81,6 @@ export function PluginDetails({plugin,sample,model,onSaved,onClose}){
     };
     const iconSource=icon===undefined?plugin.icon:icon&&dataUrl(icon);
     const thumbnailSource=thumbnail===undefined?savedThumbnail:thumbnail&&dataUrl(thumbnail);
-    const shown=pluginIcons.filter(([name,words])=>(name+' '+words).toLowerCase().includes(query.trim().toLowerCase()));
     const set=(key,value)=>setDetails(old=>({...old,[key]:value}));
     const authorValid=!details.author.trim()||/^[a-z0-9-]{1,39}$/i.test(details.author.trim());
     const blocked=Boolean(busy);
@@ -99,11 +96,7 @@ export function PluginDetails({plugin,sample,model,onSaved,onClose}){
                         <Button component="label" size="small" variant="outlined" disabled={blocked} startIcon={<Upload size={16}/>}>Upload<input type="file" hidden aria-label="Upload icon" accept=".svg,.png,.jpg,.jpeg,.webp,image/*" onChange={event=>upload(event,prepareIcon,setIcon)}/></Button>
                         {iconSource&&<Tooltip title="Remove icon"><IconButton size="small" aria-label="Remove icon" disabled={blocked} onClick={()=>setIcon(plugin.icon?null:undefined)}><Trash2 size={16}/></IconButton></Tooltip>}
                     </Stack>
-                    <TextField size="small" fullWidth placeholder="Search icons" value={query} onChange={event=>setQuery(event.target.value)} onKeyDown={event=>{if(event.key==='Enter')event.preventDefault();}} slotProps={{htmlInput:{'aria-label':'Search icons'}}}/>
-                    <Box className="studio-icon-grid" role="group" aria-label="Icons">
-                        {shown.map(([name,,Icon])=><Tooltip key={name} title={name}><IconButton aria-label={name} disabled={blocked} onClick={pick}><Icon size={20}/></IconButton></Tooltip>)}
-                        {!shown.length&&<Typography variant="caption" color="text.secondary" sx={{gridColumn:'1 / -1',p:1}}>No icon matches. Try another word, or upload your own.</Typography>}
-                    </Box>
+                    <IconPicker disabled={blocked} onPick={pick}/>
                 </Box>
                 <Box component="section" aria-labelledby="plugin-thumbnail-heading">
                     <Typography id="plugin-thumbnail-heading" variant="subtitle2" component="h3">Thumbnail</Typography>

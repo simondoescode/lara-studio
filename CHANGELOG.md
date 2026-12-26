@@ -8,6 +8,7 @@ The first public release.
 
 - **Plugin gallery.** Browse ready-made plugins as cards with a thumbnail, icon and description, and import the ones you want. They come from [lara-studio-plugins](https://github.com/simondoescode/lara-studio-plugins), so new plugins appear without a Studio update.
 - **Icon and details.** Give a plugin an icon from a built-in set or your own image, a thumbnail taken from the preview, a description and categories. They are included in exports.
+- **New plugin** lets you pick an icon or start from a gallery plugin, and the first-plugin checklist has a step for the icon and description.
 - Family Calendar, Google Photos and Home Assistant moved from the starter files to the gallery. Saved workspaces keep their copies. Daily Brief and Energy Dashboard stay built in.
 - **Open from GitHub** shows cards for repositories whose plugins have an icon or thumbnail.
 - **Open from GitHub.** Paste a public repository, folder, branch or file link, choose from the Blade plugins it contains and open them in your workspace. Imported plugins remember their source, and `?repo=owner/repository` links open the same picker for other people.
