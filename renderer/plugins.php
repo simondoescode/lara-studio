@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/draft.php';
 require_once __DIR__ . '/starters.php';
+require_once __DIR__ . '/media.php';
 
 function previewPlugins(string $directory): array
 {
@@ -168,14 +169,14 @@ function updatePreviewPlugins(string $directory, array $plugins): never
     $action = $request['action'] ?? null;
     $key = $request['plugin'] ?? null;
     $slug = $request['slug'] ?? null;
-    if (!in_array($action, ['create', 'duplicate', 'rename', 'delete', 'create-state', 'rename-state', 'delete-state', 'export'], true)) {
+    if (!in_array($action, ['create', 'duplicate', 'rename', 'delete', 'create-state', 'rename-state', 'delete-state', 'details', 'export'], true)) {
         draftError('Choose a plugin or state operation.', 400);
     }
 
     if ($action !== 'export' && !canManagePreviewPlugins($directory)) {
         draftError('The plugins directory is read-only or unavailable.', 403);
     }
-    if (!in_array($action, ['delete', 'delete-state', 'export'], true)) {
+    if (!in_array($action, ['delete', 'delete-state', 'details', 'export'], true)) {
         if (!is_string($slug) || strlen($slug) > 64 || !preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/D', $slug)) {
             draftError('Enter a name of up to 64 letters, numbers or hyphens.', 422);
         }
@@ -225,6 +226,9 @@ function updatePreviewPlugins(string $directory, array $plugins): never
             if (!@rename($fixture, $target)) draftError('Could not rename this state.', 500);
             $result['sample'] = $key . '/' . $slug;
         }
+    } elseif ($action === 'details') {
+        savePluginDetails($source, $request);
+        $result['sample'] = $key . '/' . previewPluginState($plugins[$key], $request['state'] ?? null);
     } elseif ($action === 'create-state') {
         createPreviewState($source, $plugins[$key]['states'], $slug, $request['fromState'] ?? null, $request['content'] ?? null);
         $result['sample'] = $key . '/' . $slug;

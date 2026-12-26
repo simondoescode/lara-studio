@@ -2,7 +2,8 @@ import { PHP, loadPHPRuntime } from '@php-wasm/universal';
 import { strToU8, unzipSync } from 'fflate';
 import * as loader from './runtime/php_8_4.js';
 import { checkWorkspaceSize, firstFixture, mergeImport, readImport, usesFramework, workspaceBackup } from './archives.js';
-import { readWorkspace, writeWorkspace } from './store.js';
+import { readDrafts, readWorkspace, writeWorkspace } from './store.js';
+import { restoreMovedExamples } from './moved.js';
 import { commitFolder, readFolder } from './folders.js';
 
 const pluginRoot = '/app/plugins';
@@ -21,6 +22,7 @@ const waiting=new Set();
 const cancelled=new Set();
 let activeFolder;
 let folderCurrent;
+let movedExamples;
 
 async function persist(current, files) {
     if (!activeFolder) return writeWorkspace(current.version, files);
@@ -72,6 +74,15 @@ function snapshotPlugins(php, directory = pluginRoot) {
 
 async function getCurrent() {
     if (activeFolder) return folderCurrent;
+    const current = await storedOrStarters();
+    movedExamples ??= restoreMovedExamples(current.files, readDrafts, { signal: AbortSignal.timeout(10000) }).catch(error => { console.error(error); return null; });
+    const restored = await movedExamples;
+    movedExamples = Promise.resolve(null);
+    if (!restored) return current;
+    return await writeWorkspace(current.version, { ...restored, ...current.files }) ? readWorkspace() : storedOrStarters();
+}
+
+async function storedOrStarters() {
     const stored = await readWorkspace();
     if (stored) return stored;
     starterFiles ??= loadArchive('starters.zip').then(entries =>
@@ -176,7 +187,7 @@ async function request(input) {
     }
     const current = await getCurrent();
     if (activeFolder?.single && (params.get('hosted') === 'import' || (params.has('plugins') &&
-        !['export', 'create-state', 'rename-state', 'delete-state'].includes(JSON.parse(input.body ?? '{}').action)))) {
+        !['export', 'details', 'create-state', 'rename-state', 'delete-state'].includes(JSON.parse(input.body ?? '{}').action)))) {
         return json({ error: 'Open the parent workspace to manage or import plugins.' }, 422);
     }
     if (params.has('screen')) return render(input, params, current);

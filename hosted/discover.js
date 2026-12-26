@@ -6,6 +6,11 @@ const recognised = new Set([
 // Folders that describe a repository's structure rather than the plugin inside it.
 const structural = new Set(['src', 'views', 'resources', 'trmnl', 'larapaper', 'plugin']);
 export const maxFileBytes = 900000;
+// A picture that is too large is left out; it should not stop the plugin from opening.
+const pictures = {
+    icon: { names: ['icon.svg', 'icon.png', 'icon.webp', 'icon.jpg'], limit: 100000 },
+    thumbnail: { names: ['thumbnail.png', 'thumbnail.webp', 'thumbnail.jpg'], limit: 500000 },
+};
 const maxFixtures = 40;
 
 const directoryOf = path => path.includes('/') ? path.slice(0, path.lastIndexOf('/')) : '';
@@ -27,6 +32,13 @@ export function findPlugins(tree, path, repo) {
         const directory = directoryOf(entry.path);
         const sources = files.filter(file => directoryOf(file.path) === directory && recognised.has(nameOf(file.path)))
             .map(file => ({ path: file.path, name: nameOf(file.path), size: file.size ?? 0 }));
+        const found = {};
+        for (const [kind, { names, limit }] of Object.entries(pictures)) {
+            const file = names.map(name => files.find(entry => entry.path === (directory ? directory + '/' : '') + name)).find(entry => entry && (entry.size ?? 0) <= limit);
+            if (!file) continue;
+            found[kind] = file.path;
+            sources.push({ path: file.path, name: nameOf(file.path), size: file.size ?? 0 });
+        }
         const inside = base => files.filter(file => directoryOf(file.path) === (base ? base + '/' : '') + 'fixtures' && file.path.endsWith('.json'));
         let samples = inside(directory);
         // trmnlp keeps templates in src/ with everything else beside it.
@@ -40,7 +52,7 @@ export function findPlugins(tree, path, repo) {
             sources.push({ path: file.path, name: 'fixtures/' + name + '.json', size: file.size ?? 0 });
         }
         plugins.push({
-            path: directory, name: pluginName(directory, repo), files: sources,
+            path: directory, name: pluginName(directory, repo), files: sources, ...found,
             layouts: layouts.filter(name => name !== 'shared' && sources.some(file => file.name === name + '.blade.php')),
             samples: taken.size,
             tooLarge: sources.some(file => file.size > maxFileBytes),

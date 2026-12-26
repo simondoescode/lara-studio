@@ -489,6 +489,22 @@
 .studio-start-plugins { max-height:190px; overflow-y:auto; scrollbar-width:thin; }
 .studio-start-footer { padding-top:12px; border-top:1px solid var(--mui-palette-divider); }
 .studio-repository-list { max-height:min(340px,42dvh); overflow-y:auto; border-block:1px solid var(--mui-palette-divider); }
+.studio-plugin-icon { flex-shrink:0; border-radius:20%; object-fit:contain; }
+.studio-cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(210px,1fr)); gap:12px; }
+.studio-card { flex-direction:column; align-items:stretch!important; justify-content:flex-start!important; text-align:left; border:1px solid var(--mui-palette-divider)!important; border-radius:6px!important; overflow:hidden; }
+.studio-card:hover { border-color:var(--mui-palette-text-secondary)!important; }
+.studio-card.is-selected { border-color:var(--mui-palette-primary-main)!important; box-shadow:0 0 0 1px var(--mui-palette-primary-main); }
+.studio-card:focus-visible { outline:2px solid var(--mui-palette-primary-main); outline-offset:2px; }
+.studio-card.Mui-disabled { opacity:.5; }
+.studio-card-text { display:flex; gap:10px; padding:10px; }
+.studio-card-description { display:block; line-height:1.4!important; }
+.studio-card-check { position:absolute; top:8px; right:8px; display:grid; place-items:center; width:22px; height:22px; border-radius:4px; border:1.5px solid #5e594f; background:#fff; color:#fff; }
+.is-selected .studio-card-check { border-color:#ad4518; background:#ad4518; }
+.studio-thumbnail { position:relative; display:grid; place-items:center; flex-shrink:0; aspect-ratio:5/3; overflow:hidden; background:#f7f4ec; color:#5e594f; border:1px solid var(--mui-palette-divider); }
+.studio-card .studio-thumbnail { border-width:0 0 1px; }
+.studio-thumbnail > img:not(.studio-plugin-icon) { width:100%; height:100%; object-fit:cover; display:block; }
+.studio-icon-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(38px,1fr)); gap:2px; max-height:172px; overflow-y:auto; margin-top:8px; scrollbar-width:thin; }
+.studio-icon-grid .MuiIconButton-root { border-radius:4px; height:38px; }
 .studio-starters { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:8px; }
 .studio-starter { --sketch-paper:#f7f4ec; flex-direction:column; align-items:flex-start!important; text-align:left; justify-content:flex-start!important; padding:8px!important; border:1px solid var(--mui-palette-divider)!important; border-radius:4px!important; }
 .studio-starter.is-selected { border-color:var(--mui-palette-primary-main)!important; box-shadow:0 0 0 1px var(--mui-palette-primary-main); }

@@ -36,6 +36,22 @@ The plugin's **⋯** menu then offers **View on GitHub**, **Copy share link** an
 
 If a plugin arrives without sample data, add JSON that matches its data source under **Sample JSON**. Only public repositories can be opened, because Lara Studio has no GitHub sign-in: for a private one, open a local clone with **Open folder**. GitHub allows 60 anonymous requests an hour from one connection, and each search uses at least one. Liquid templates are not supported.
 
+Plugins with an `icon` or `thumbnail` image beside `full.blade.php` are shown as cards, with the name and description from `settings.yml`.
+
+## Plugin gallery
+
+**Plugin gallery**, on the start screen, in the sidebar and in the **Workspace** menu, lists the plugins in [lara-studio-plugins](https://github.com/simondoescode/lara-studio-plugins). Search or filter by category, tick up to 20 and choose **Import**. A plugin you already have is marked **In your workspace**; importing it again adds a separate copy and leaves yours alone. The list is read from that repository each time, so it needs a connection. To add a plugin, follow the [instructions there](https://github.com/simondoescode/lara-studio-plugins#add-your-plugin).
+
+## Icon and details
+
+Choose **Icon and details** in a plugin's **⋯** menu to add or change:
+
+- **Icon.** Pick one of the built-in [Lucide](https://lucide.dev) drawings, or upload an SVG up to 100 KB, PNG, JPEG or WebP. Other images are scaled to a small square. An SVG cannot contain scripts or outside links.
+- **Thumbnail.** **Use the preview** takes a picture of the full-screen layout in four greys, with the open sample state and any unsaved edits. You can also upload an image.
+- **Description, categories and author.** These are saved in `settings.yml` as an `author_bio` field, the convention LaraPaper and TRMNL recipes use.
+
+The images are saved as `icon.*` and `thumbnail.*` in the plugin's folder and are included in exports and backups. LaraPaper ignores them when it imports a ZIP: it shows an icon only for a recipe installed from its catalogue, and the standard puzzle piece otherwise. The gallery repository publishes a [catalogue for LaraPaper](https://github.com/simondoescode/lara-studio-plugins#use-the-plugins-in-larapaper) that includes the icons.
+
 ### TRMNL components and configuration
 
 Templates can use the `<x-trmnl::…>` components from [laravel-trmnl-blade](https://github.com/bnussbau/laravel-trmnl-blade), the package LaraPaper uses. They need the TRMNL framework styles, so an imported plugin that uses them starts with the bundled 3.4.7 framework; change it under **Display settings → Framework**. `$config` contains the `default` of each custom field in the saved `settings.yml`.
@@ -118,53 +134,16 @@ To test actual API data, select **Live requests** and enter your API URL and tes
 
 | Folder | Sample data |
 | --- | --- |
-| `plugins/family-calendar/` | A busy and an empty calendar using `IDX_0.ical` for parsed Google Calendar events and `IDX_1.hourly` for Open-Meteo. |
-| `plugins/google-photos/` | A sample image and an empty album. `photo_url` points to the image. |
-| `plugins/home-assistant/` | Example room readings. The transform produces the same `sensors` list from selected Home Assistant entities. |
+| `plugins/example-daily-brief/` | A busy and an empty agenda. |
+| `plugins/example-energy-dashboard/` | A week of energy use, and the same dashboard with missing data. |
+
+Family Calendar, Google Photos and Home Assistant are in the [plugin gallery](#plugin-gallery), with their [setup steps](https://github.com/simondoescode/lara-studio-plugins#setup).
 
 Each plugin has a `full.blade.php` and a `fixtures/` directory. Add `half_vertical.blade.php`, `half_horizontal.blade.php`, or `quadrant.blade.php` alongside it for a dedicated layout. The preview falls back to `full.blade.php` when a size-specific file is missing or empty. Templates receive the selected fixture as `$data`, the custom field defaults as `$config`, and the selected layout key as `$size`. Use plain Blade, HTML, and CSS in the preview. Check LaraPaper-specific components, polling, transforms, and the final rendering pipeline in LaraPaper.
 
 The editor sits beside the display on wider screens and under **Code** on phones. The sidebar lists the Blade files, the JSON fixtures, and any `settings.yml` or `transform.js`, `transform.php`, `transform.py`, or `transform.rb` files alongside the plugin. The local preview renders the JSON fixtures as the data payload. A fixture can supply `_preview.trmnl` for the local clock or device values.
 
 To try a template on the NUC, paste its Blade into the matching layout of a test LaraPaper recipe. Use the matching sample JSON as static data, or configure the recipe with your source data. Keep calendar URLs, album links, and Home Assistant credentials in your LaraPaper setup.
-
-### Family Calendar on LaraPaper
-
-| Layout | Calendar content |
-| --- | --- |
-| Full | Today’s events, hourly forecast, and upcoming events. |
-| Half vertical | Today’s events above the hourly forecast. |
-| Half horizontal | Today’s events beside the hourly forecast. |
-| Quadrant | Up to two of today’s events, a count of additional events, and the hourly forecast. |
-
-- **Import as a new recipe.** Zip `settings.yml` and `full.blade.php` from `plugins/family-calendar/` together at the root of the ZIP and import it into LaraPaper. Enter your Google Calendar **Secret address in iCal format** in the recipe’s **Google Calendar iCal URL** field. [Find the address in Google Calendar](https://support.google.com/calendar/answer/37648?hl=en)
-- **Update an existing recipe.** Use **Blade** markup with the template in **Full** and leave the other layout tabs empty. Set **Data Strategy** to **Polling** with **GET**. In **Polling URL**, use your secret calendar URL on the first line and the Open-Meteo URL from `settings.yml` on the second. Turn on **Remove bleed margin** and leave **Dark Mode** off.
-
-The local **Busy Week** and **Empty Week** samples use synthetic calendar and weather data. The preview clock is fixed to 27 November 2026 so the same events and forecast stay visible as time passes. LaraPaper uses the live render date.
-
-### Google Photos on LaraPaper
-
-1. Set the recipe to **Blade** and **Static**. Paste `plugins/google-photos/full.blade.php` into the full layout.
-2. Paste `plugins/google-photos/settings.yml` into the recipe’s custom fields YAML editor, save, then enter your shared album link in **Google Photos album URL**.
-3. With `TRANSFORM_PROVIDER=local` set on LaraPaper, add a **JavaScript** transform and paste `plugins/google-photos/transform.js`.
-4. Save and select **Run transform now**. The transform chooses a photo and stores its URL as `photo_url`.
-
-The local Google Photos preview uses a sample image and an empty album fixture.
-
-Sample photo by Ansel Adams, public domain. [U.S. Geological Survey](https://www.usgs.gov/media/images/ansel-adams-photo-snake-river-and-teton-range)
-
-### Home Assistant on LaraPaper
-
-1. Create a recipe with **Blade** markup and the **Static** data strategy. Paste `plugins/home-assistant/full.blade.php` into the full layout.
-2. Paste `plugins/home-assistant/settings.yml` into the recipe’s custom fields YAML editor and save.
-3. Enter the Home Assistant URL reachable from LaraPaper. Use the NUC’s LAN address and Home Assistant port when both services run on the same NUC in separate containers.
-4. In Home Assistant, open your profile’s **Security** tab and create a **Long-Lived Access Token** named `LaraPaper`. Paste it into the access token field in the live LaraPaper recipe.
-5. In Home Assistant, open **Developer tools → States** to find the entity IDs. Enter one entity ID per line in display order. To override an entity’s display name, use `sensor.example_temperature | Living room`.
-6. With `TRANSFORM_PROVIDER=local` configured on LaraPaper, add a **JavaScript** transform, paste `plugins/home-assistant/transform.js`, and save. Select **Run transform now** and check the recipe preview.
-
-The transform fetches the Home Assistant state list in one request and returns only the selected readings, in order. Missing or unavailable entities appear as **Unavailable**. The template shows up to 20 readings on a full screen, up to 12 in either half, and up to 8 in a quadrant. Extra readings are counted below the grid. If the transform reports HTTP 401 or 403, check the token and its Home Assistant account. If the request times out, check that the LAN address is reachable from the LaraPaper container.
-
-Keep the token in your live LaraPaper recipe. The repository and preview use sample values. [Home Assistant authentication](https://www.home-assistant.io/docs/authentication/)
 
 ### Display profiles and render comparison
 

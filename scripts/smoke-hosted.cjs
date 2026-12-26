@@ -100,6 +100,81 @@ async function openFromGitHub(browser){
     await context.close();
     console.log('Hosted smoke: GitHub import, components, checklist, export, drop and save all passed.');
 }
+const icon='<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><rect width="48" height="48" rx="10"/></svg>';
+const galleryFiles={
+    'plugins/family-calendar/full.blade.php':'<h1>{{ $data["title"] }}</h1>',
+    'plugins/family-calendar/settings.yml':'name: Family Calendar\nstrategy: static\n',
+    'plugins/family-calendar/icon.svg':icon,
+    'plugins/family-calendar/fixtures/week.json':'{"title":"School inset day"}',
+    'plugins/rail/full.blade.php':'<h1>Trains</h1>',
+    'plugins/rail/fixtures/a.json':'{}',
+};
+const galleryPlugin=(name,title,description,categories,extra)=>({path:'plugins/'+name,name,title,description,categories,author:'acme',layouts:['full'],samples:1,...extra,
+    files:Object.keys(galleryFiles).filter(path=>path.startsWith('plugins/'+name+'/')).map(path=>({path,name:path.split('/').slice(2).join('/'),size:50}))});
+async function pluginGallery(browser){
+    const context=await browser.newContext({acceptDownloads:true,viewport:{width:1360,height:850}});
+    let online=false;
+    await context.route('https://raw.githubusercontent.com/**',route=>{
+        const headers={'access-control-allow-origin':'*'};
+        const path=new URL(route.request().url()).pathname.split('/').slice(4).join('/');
+        if(!online)return route.abort();
+        if(path==='index.json')return route.fulfill({headers,json:{version:1,plugins:[
+            galleryPlugin('family-calendar','Family Calendar','Events for the week.',['calendar'],{icon:'plugins/family-calendar/icon.svg'}),
+            // A picture that no longer exists must not break the card.
+            galleryPlugin('rail','Rail','Live trains.',['travel'],{thumbnail:'plugins/rail/thumbnail.png'})]}});
+        return galleryFiles[path]===undefined?route.fulfill({status:404,headers}):route.fulfill({headers,contentType:path.endsWith('.svg')?'image/svg+xml':'text/plain',body:galleryFiles[path]});
+    });
+    const page=await context.newPage();
+    page.on('pageerror',error=>console.error('Browser error:',error.message));
+    await page.goto('http://127.0.0.1:8080/',{waitUntil:'domcontentloaded'});
+    await page.getByRole('button',{name:'Plugin gallery',exact:true}).first().click({timeout:90000});
+    const gallery=page.getByRole('dialog',{name:'Plugin gallery'});
+    await gallery.getByText(/Could not load the plugin gallery/).waitFor();
+    online=true;
+    await gallery.getByRole('button',{name:'Retry',exact:true}).click();
+    await gallery.getByRole('checkbox',{name:'Rail',exact:true}).waitFor();
+    assert.ok(await gallery.getByRole('button',{name:'Import plugin',exact:true}).isDisabled());
+    await gallery.getByRole('button',{name:'Calendar',exact:true}).click();
+    assert.equal(await gallery.getByRole('checkbox').count(),1);
+    await gallery.getByRole('checkbox',{name:'Family Calendar',exact:true}).click();
+    if(screenshotDir)await page.screenshot({path:screenshotDir+'/plugin-gallery.png',animations:'disabled'});
+    await gallery.getByRole('button',{name:'Import plugin',exact:true}).click();
+    await page.getByText('Imported family-calendar.',{exact:true}).waitFor({timeout:90000});
+    const preview=page.frameLocator('.screen iframe').first();
+    await preview.getByText('School inset day',{exact:true}).waitFor({timeout:90000});
+    // Change the icon, take a thumbnail and describe the plugin.
+    await page.getByRole('button',{name:'Actions for Family Calendar',exact:true}).click();
+    await page.getByRole('menuitem',{name:'Icon and details',exact:true}).click();
+    const details=page.getByRole('dialog',{name:'Icon and details'});
+    await details.getByRole('textbox',{name:'Search icons'}).fill('train');
+    await details.getByRole('button',{name:'Train',exact:true}).click();
+    await details.getByRole('button',{name:'Use the preview',exact:true}).click();
+    await details.getByRole('img',{name:'Current thumbnail'}).waitFor({timeout:30000});
+    await details.getByRole('textbox',{name:'Description'}).fill('My week');
+    if(screenshotDir)await page.screenshot({path:screenshotDir+'/icon-and-details.png',animations:'disabled'});
+    await details.getByRole('button',{name:'Save',exact:true}).click();
+    await page.getByText('Saved the icon and details.',{exact:true}).waitFor({timeout:90000});
+    await page.reload({waitUntil:'domcontentloaded'});
+    await page.getByRole('button',{name:'Actions for Family Calendar',exact:true}).click({timeout:90000});
+    await page.getByRole('menuitem',{name:'Icon and details',exact:true}).click();
+    await details.getByRole('img',{name:'Current thumbnail'}).waitFor();
+    await page.waitForFunction(()=>[...document.querySelectorAll('textarea')].some(field=>field.value==='My week'));
+    assert.ok(Buffer.from((await details.getByRole('img',{name:'Current icon'}).getAttribute('src')).split(',')[1],'base64').toString().includes('scale(1.25)'),'The picked icon should be saved');
+    await details.getByRole('button',{name:'Cancel',exact:true}).click();
+    await page.getByRole('button',{name:'Export plugin',exact:true}).click();
+    const [download]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Download ZIP',exact:true}).click()]);
+    const zip=fs.readFileSync(await download.path()).toString('latin1');
+    for(const name of ['icon.svg','thumbnail.png'])assert.ok(zip.includes(name),name+' should be exported');
+    await page.setViewportSize({width:390,height:844});
+    await page.keyboard.press('Control+k');
+    await page.getByRole('textbox',{name:'Search commands'}).fill('plugin gallery');
+    await page.keyboard.press('Enter');
+    await gallery.getByText('In your workspace',{exact:true}).waitFor();
+    if(screenshotDir)await page.screenshot({path:screenshotDir+'/plugin-gallery-phone.png',animations:'disabled'});
+    assert.ok(await gallery.evaluate(node=>node.scrollWidth<=node.clientWidth+1),'Gallery overflows on a phone');
+    await context.close();
+    console.log('Hosted smoke: plugin gallery, icon, thumbnail and details passed.');
+}
 (async()=>{
     const browser=await chromium.launch({headless:true});
     try {
@@ -318,6 +393,7 @@ async function openFromGitHub(browser){
         await page.keyboard.press('Escape');
         await page.getByRole('button',{name:'Reset',exact:true}).click();
         await openFromGitHub(browser);
+        await pluginGallery(browser);
         console.log('Hosted smoke: search, command palette, mobile controls and offline reload passed.');
         console.log('Hosted smoke: onboarding, example navigation and browser Blade rendering passed.');
     } finally {await browser.close();}

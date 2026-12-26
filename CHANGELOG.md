@@ -1,7 +1,15 @@
 # Changelog
 
-## Unreleased
+## 1.0.0 — December 2026
 
+The first public release.
+
+### Since the release candidate
+
+- **Plugin gallery.** Browse ready-made plugins as cards with a thumbnail, icon and description, and import the ones you want. They come from [lara-studio-plugins](https://github.com/simondoescode/lara-studio-plugins), so new plugins appear without a Studio update.
+- **Icon and details.** Give a plugin an icon from a built-in set or your own image, a thumbnail taken from the preview, a description and categories. They are included in exports.
+- Family Calendar, Google Photos and Home Assistant moved from the starter files to the gallery. Saved workspaces keep their copies. Daily Brief and Energy Dashboard stay built in.
+- **Open from GitHub** shows cards for repositories whose plugins have an icon or thumbnail.
 - **Open from GitHub.** Paste a public repository, folder, branch or file link, choose from the Blade plugins it contains and open them in your workspace. Imported plugins remember their source, and `?repo=owner/repository` links open the same picker for other people.
 - Templates can use LaraPaper's `<x-trmnl::…>` components, and `$config` is filled from the defaults in `settings.yml`. Imported plugins that use these components start with the bundled TRMNL 3.4.7 framework.
 - A start screen replaces the four-step text tour, with a short checklist that follows your first plugin from sample data to export.
@@ -14,9 +22,7 @@
 - Renamed the project to Lara Studio. The repository is now `simondoescode/lara-studio` and the hosted editor has moved to https://simondoescode.github.io/lara-studio/.
 - On first visit to the new address, the hosted editor copies saved workspaces, drafts, history, assets and visual test baselines from the old `/larapaper-plugins/` address in the same browser. Existing data at the new address is never overwritten.
 
-## 1.0.0 — release candidate
-
-The first planned public editor release. The v1.0 tag and production release are gated on passing CI and hosted smoke testing.
+### In the release candidate
 
 - Browser-based PHP/Blade rendering, offline PWA and local folder workspaces.
 - Fixture management, starter templates, shared markup, visual settings editor and component/data authoring tools.

@@ -107,7 +107,7 @@ export function SettingsEditor({ text, onEdit, disabled }) {
         {error && <Alert severity="error">{error}</Alert>}
         {preview ? <>
             <Alert severity="info">Preview of the configuration form. Test values are not saved to YAML.</Alert>
-            {fields.length ? fields.map((field, index) => <PreviewField key={index + ':' + JSON.stringify(field)} field={field} index={index} />)
+            {fields.length ? fields.map((field, index) => field.field_type !== 'author_bio' && <PreviewField key={index + ':' + JSON.stringify(field)} field={field} index={index} />)
                 : <Typography variant="body2" color="text.secondary">No fields to preview.</Typography>}
         </> : <>
             {recipe && <Stack spacing={1.5}>

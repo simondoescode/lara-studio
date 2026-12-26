@@ -88,6 +88,13 @@ function exportPreviewPlugin(string $directory, array $plugin, string $state): n
                 }
             }
         }
+        // LaraPaper ignores these too; the gallery and Lara Studio show them.
+        foreach (array_keys(PREVIEW_IMAGES) as $kind) {
+            $path = previewImagePath($directory, $kind);
+            if ($path !== null) {
+                $files[basename($path)] = readPluginArchiveFile($path);
+            }
+        }
         // Fixtures are preview-only: LaraPaper ignores these extra ZIP entries.
         // Keep their original bytes and names so every state can be restored.
         foreach ($plugin['states'] as $sample) {

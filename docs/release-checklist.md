@@ -8,6 +8,6 @@ Before publishing a release:
 - [ ] Review public fixtures for personal information and credentials; confirm distribution licence and attribution before inviting external contributions.
 - [ ] Manually check desktop and mobile onboarding, dark mode, offline reload, ZIP round trip, folder save conflicts, and image capture.
 - [ ] Merge to main; verify the GitHub Pages deployment and installed PWA update.
-- [ ] Publish the GitHub release/tag v1.0.0 and update the changelog from release candidate to released.
+- [ ] Publish the GitHub release/tag v1.0.0.
 
 The release does not require a LaraPaper server or Docker. Do not clear workspace data during update testing without a backup.

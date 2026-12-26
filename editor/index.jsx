@@ -19,6 +19,9 @@ import { CommandPalette, GlobalSearch, AssetManager } from './productivity';
 import { ComponentLibrary, DataExplorer } from './authoring';
 import { Welcome } from './welcome';
 import { OpenRepository } from './open-repository';
+import { Gallery } from './gallery';
+import { PluginDetails } from './plugin-details';
+import { PluginBadge } from './plugin-badge';
 import { Checklist } from './checklist';
 import { DropImport, Toast } from './feedback';
 import { checklistKey, completeStep, importSummary, restoreChecklist, shareAddress, sourceLabel } from './onboarding.mjs';
@@ -152,6 +155,7 @@ function App() {
     // null is closed; a string is open with that address already filled in.
     const [repository,setRepository]=useState(linkedRepository);
     const [importing,setImporting]=useState(false);
+    const [gallery,setGallery]=useState(false);
     const [toast,setToast]=useState(null);
     const notify=(message,action)=>setToast({id:Date.now(),message,action});
     const [checklist,setChecklist]=useState(()=>restoreChecklist(storage(checklistKey),returning));
@@ -167,10 +171,14 @@ function App() {
         if(!canImport){notify('Open a browser workspace or a folder of plugins to add more.');return;}
         closeWelcome();setImporting(false);setRepository(address);
     }
+    function openGallery(){
+        if(!canImport){notify('Open a browser workspace or a folder of plugins to add more.');return;}
+        closeWelcome();setGallery(true);
+    }
     function openImport(){closeWelcome();setImporting(true);}
     function finishImport(imported){
         remember(onboardingKey,'seen');
-        setRepository(null);setImporting(false);
+        setRepository(null);setImporting(false);setGallery(false);
         chooseTab('blade');
         if(narrow)setMobileView('preview');
         const {message,needsData}=importSummary(imported);
@@ -217,7 +225,7 @@ function App() {
         setMobileOpen(false);setMobileView('preview');
     }
     shortcutHandler.current=e=>{
-        if(tool||welcome||operation||repository!==null||importing||document.activeElement?.closest('[role="dialog"],[role="menu"]'))return;
+        if(tool||welcome||operation||repository!==null||importing||gallery||document.activeElement?.closest('[role="dialog"],[role="menu"]'))return;
         const action=shortcutAction(e);if(!action)return;
         if(['save','save-all','panel','previous','next'].includes(action)&&!view)return;
         e.preventDefault();
@@ -327,8 +335,10 @@ function App() {
         {id:'quick-open',label:'Quick open file',hint:'Ctrl/⌘+P',run:()=>setTool('files')},
         {id:'reset-layout',label:'Reset workspace layout',run:resetLayout},
         {id:'help',label:'Start screen and help',keywords:'getting started welcome examples',run:()=>setWelcome(true)},
+        {id:'gallery',label:'Plugin gallery',keywords:'browse examples import community',disabled:!canImport,run:openGallery},
         {id:'repository',label:'Open from GitHub',keywords:'repo import clone',disabled:!canImport,run:()=>openRepository()},
         {id:'import',label:'Import ZIP',disabled:!canImport,run:openImport},
+        {id:'details',label:'Plugin icon and details',keywords:'thumbnail description category author',disabled:!view,run:()=>manage('details',active)},
         {id:'export',label:'Export plugin ZIP',disabled:!view,run:()=>manage('export',active)},
         {id:'save-all',label:'Save all files',hint:'Ctrl/⌘+Shift+S',disabled:!Object.keys(model.drafts).length,run:saveEverything},
         {id:'checklist',label:'Show the first-plugin checklist',disabled:!view,run:showChecklist},
@@ -361,7 +371,7 @@ function App() {
     return <Box className={'app-shell studio-shell density-'+density}>
         <ActivityRail open={sidebarOpen} activeView={sidebarView} onExplorer={()=>selectSidebar('explorer')} onSearch={()=>selectSidebar('search')} onBuild={()=>selectSidebar('build')} onTheme={()=>setMode(dark?'light':'dark')} dark={dark} hasView={Boolean(view)} onSettings={()=>setTool('settings')}/>
         <PluginSidebar docked={docked} open={sidebarOpen} onClose={() => setMobileOpen(false)} onToggle={toggleSidebar}
-            catalog={catalog} sources={model.sources} onRepository={canImport?openRepository:undefined} onImport={canImport?openImport:undefined} onShare={shareSource}
+            catalog={catalog} sources={model.sources} onGallery={canImport?openGallery:undefined} onRepository={canImport?openRepository:undefined} onImport={canImport?openImport:undefined} onShare={shareSource}
             footer={view&&!checklist.hidden&&<Checklist state={checklist} onStep={runStep} onHide={()=>setChecklist(old=>({...old,hidden:true}))}/>}
             active={view?.plugin} canManage={workspace?.canManage} drafts={model.drafts}
             sidebarView={sidebarView} onSelectView={openSidebar} buildTool={buildTool} onSelectBuildTool={selectBuildTool} hasView={Boolean(view)} toolContent={<>
@@ -376,6 +386,7 @@ function App() {
                 sx={{ position: 'relative', bgcolor: 'background.paper', borderBottom: 1, borderColor: 'divider' }}>
                 <Toolbar variant="dense" disableGutters sx={{ minHeight: 40, px: {xs:0.75,sm:1}, gap: {xs:0.25,sm:0.75} }}>
                     {narrow && <><SidebarToggle open={mobileOpen} onClick={toggleSidebar}/><StudioMark size={24}/></>}
+                    {active?.icon&&<PluginBadge name={active.label} icon={active.icon} size={22}/>}
                     <Typography className="studio-workspace-title" variant="h6" component="h1" noWrap sx={{fontWeight:600,minWidth:0,flexShrink:1,fontSize:'0.875rem'}}>
                         {active?.label ?? 'Plugins'}
                     </Typography>
@@ -387,7 +398,7 @@ function App() {
 
                     {view&&<Button size="small" variant="outlined" aria-label="Export plugin" title="Export recipe ZIP" onClick={()=>manage('export',active)} startIcon={narrow?undefined:<Download size={16}/>} sx={{minWidth:32,px:{xs:0.75,sm:1.25}}}>{narrow?<Download size={16}/>:'Export'}</Button>}
                     {(!narrow||!isHosted)&&<Button size="small" color="inherit" aria-label="Help and getting started" title={'Start screen · Lara Studio v'+version} onClick={()=>setWelcome(true)} sx={{minWidth:32}}><CircleHelp size={18}/></Button>}
-                    {isHosted && <WorkspaceMenu model={model} onRepository={()=>openRepository()} onImport={openImport} onSaveAll={saveEverything} onSettings={()=>setTool('settings')} onStart={()=>setWelcome(true)} onReload={reloadApp} />}
+                    {isHosted && <WorkspaceMenu model={model} onGallery={openGallery} onRepository={()=>openRepository()} onImport={openImport} onSaveAll={saveEverything} onSettings={()=>setTool('settings')} onStart={()=>setWelcome(true)} onReload={reloadApp} />}
                 </Toolbar>
                 {loading && <LinearProgress aria-label="Loading plugin files" sx={{ position: 'absolute', inset: 'auto 0 0' }} />}
             </AppBar>
@@ -423,12 +434,14 @@ function App() {
             {view&&<MobileNav active={mobileOpen?'files':mobileView} onChange={setMobileView} onFiles={()=>openSidebar('explorer')}/>}
             <StudioStatus view={view} model={model} report={sourceReport} online={online} isHosted={isHosted} folder={folder} version={version} tab={tab} onProblems={()=>openDeveloper('problems')}/>
         </Box>
-        {workspace&&!loading&&welcome&&<Welcome catalog={catalog} active={view?.plugin} sources={model.sources} single={Boolean(hosted?.activeFolder?.single)} onRepository={()=>openRepository()} onImport={openImport} onOpenFolder={()=>model.switchFolder(()=>hosted.openFolder())} onRecentFolder={entry=>model.switchFolder(()=>hosted.openFolder(entry))} onChecklist={showChecklist} canManage={workspace.canManage} isHosted={isHosted} onOpenPlugin={openPlugin} onImportExample={isHosted&&workspace.canManage?async key=>{const response=await fetch(new URL('examples/'+key+'.zip',window.location.href));if(!response.ok)throw new Error('Could not download the example recipe.');const file=new File([await response.blob()],key+'.zip',{type:'application/zip'});await model.importZip(file);}:undefined} onCreate={()=>{closeWelcome();manage('create');}} onClose={closeWelcome}/>}
+        {workspace&&!loading&&welcome&&<Welcome catalog={catalog} active={view?.plugin} sources={model.sources} single={Boolean(hosted?.activeFolder?.single)} onGallery={openGallery} onRepository={()=>openRepository()} onImport={openImport} onOpenFolder={()=>model.switchFolder(()=>hosted.openFolder())} onRecentFolder={entry=>model.switchFolder(()=>hosted.openFolder(entry))} onChecklist={showChecklist} canManage={workspace.canManage} isHosted={isHosted} onOpenPlugin={openPlugin} onImportExample={isHosted&&workspace.canManage?async key=>{const response=await fetch(new URL('examples/'+key+'.zip',window.location.href));if(!response.ok)throw new Error('Could not download the example recipe.');const file=new File([await response.blob()],key+'.zip',{type:'application/zip'});await model.importZip(file);}:undefined} onCreate={()=>{closeWelcome();manage('create');}} onClose={closeWelcome}/>}
         {workspace&&repository!==null&&(canImport?<OpenRepository key={repository} initial={repository} model={model} onImported={finishImport} onClose={()=>setRepository(null)}/>:null)}
+        {gallery&&workspace&&canImport&&<Gallery model={model} catalog={catalog} onImported={finishImport} onClose={()=>setGallery(false)}/>}
         {importing&&<ImportDialog model={model} onImported={finishImport} onClose={()=>setImporting(false)}/>}
-        {isHosted&&<DropImport enabled={canImport&&!operation&&repository===null} onDrop={dropImport}/>}
+        {isHosted&&<DropImport enabled={canImport&&!operation&&!gallery&&repository===null} onDrop={dropImport}/>}
         <Toast toast={toast} onClose={()=>setToast(null)}/>
-        {operation && <PluginDialog operation={operation} model={model}
+        {operation?.mode==='details'&&<PluginDetails plugin={operation.plugin} sample={operation.plugin.key===view?.plugin?view.sample:operation.plugin.states[0].sample} model={model} onSaved={()=>{setOperation(null);notify('Saved the icon and details.');}} onClose={()=>setOperation(null)}/>}
+        {operation && operation.mode!=='details' && <PluginDialog operation={operation} model={model}
             onDone={finishOperation} onStateCreated={() => chooseTab('data')} onClose={() => setOperation(null)} />}
     </Box>;
 }

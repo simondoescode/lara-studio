@@ -7,7 +7,7 @@ import { inspectOverflow } from './display-profiles.mjs';
 import { ditherRgba, grayscaleRgba } from './eink.mjs';
 
 // Only the capture frame needs DOM access. Never grant it script execution.
-function captureDocument(html) {
+export function captureDocument(html) {
     const doc = new DOMParser().parseFromString(html, 'text/html');
     doc.querySelectorAll('script, iframe, frame, object, embed, base, meta[http-equiv]').forEach(node => node.remove());
     return '<!doctype html>' + doc.documentElement.outerHTML;

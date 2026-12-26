@@ -38,6 +38,11 @@ if (($_GET['plugins'] ?? '') === '1') {
     updatePreviewPlugins($pluginsDirectory, $plugins);
 }
 
+if (isset($_GET['image'])) {
+    $key = $_GET['plugin'] ?? null;
+    sendPreviewImage(is_string($key) && isset($plugins[$key]) ? dirname($plugins[$key]['template']) : null, $_GET['image']);
+}
+
 if (($_GET['sourceIndex'] ?? '') === '1') {
     $files = [];
     $bytes = 0;

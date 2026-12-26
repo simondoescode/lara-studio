@@ -98,6 +98,46 @@ function uniqueSlug(name, taken) {
     return slug;
 }
 
+export const galleryRepository = { owner: 'simondoescode', repo: 'lara-studio-plugins', ref: 'HEAD', path: '' };
+
+const safePath = path => typeof path === 'string' && path !== '' && !path.split('/').some(part => ['', '.', '..'].includes(part));
+const text = (value, limit) => typeof value === 'string' ? value.slice(0, limit) : '';
+
+/** Reads the gallery's index, in the same shape as a repository scan. Entries that do not fit it are skipped. */
+export async function readGallery({ signal, fetcher = globalThis.fetch.bind(globalThis) } = {}) {
+    let response;
+    try {
+        response = await get(rawUrl(galleryRepository, 'index.json'), { signal, cache: 'no-cache' }, fetcher);
+    } catch (error) {
+        if (error.name === 'AbortError') throw error;
+        throw new Error('Could not load the plugin gallery. Check your connection and try again.');
+    }
+    const index = response.ok ? await response.json().catch(() => null) : null;
+    if (!Array.isArray(index?.plugins)) throw new Error('The plugin gallery is unavailable right now. Try again shortly.');
+    if (index.version !== 1) throw new Error('The plugin gallery needs a newer version of Lara Studio. Choose Reload app, then try again.');
+    const plugins = index.plugins.filter(plugin => safePath(plugin?.path) && text(plugin.name, 64) && Array.isArray(plugin.files)
+        && plugin.files.every(file => safePath(file?.name) && file.path === plugin.path + '/' + file.name)).map(plugin => ({
+        path: plugin.path, name: plugin.name, title: text(plugin.title, 80) || plugin.name,
+        description: text(plugin.description, 300), author: text(plugin.author, 40),
+        categories: Array.isArray(plugin.categories) ? plugin.categories.filter(item => typeof item === 'string').slice(0, 4) : [],
+        icon: safePath(plugin.icon) ? plugin.icon : null, thumbnail: safePath(plugin.thumbnail) ? plugin.thumbnail : null,
+        layouts: Array.isArray(plugin.layouts) ? plugin.layouts : ['full'], samples: Number(plugin.samples) || 0, files: plugin.files,
+    }));
+    return { ...galleryRepository, plugins, liquid: 0, truncated: false };
+}
+
+export function rawUrl({ owner, repo, ref }, path) {
+    return 'https://raw.githubusercontent.com/' + owner + '/' + repo + '/' + encodePath(ref) + '/' + encodePath(path);
+}
+
+/** The text of one file, or null when it cannot be read. For details that are nice to have. */
+export async function readText(scan, path, { signal, fetcher = globalThis.fetch.bind(globalThis) } = {}) {
+    try {
+        const response = await get(rawUrl(scan, path), { signal }, fetcher);
+        return response.ok ? await response.text() : null;
+    } catch { return null; }
+}
+
 /** Downloads the chosen plugins as a workspace archive, which the importer then validates like any ZIP. */
 export async function downloadPlugins(scan, plugins, { signal, fetcher = globalThis.fetch.bind(globalThis) } = {}) {
     if (!plugins.length) throw new Error('Choose at least one plugin.');
@@ -114,8 +154,7 @@ export async function downloadPlugins(scan, plugins, { signal, fetcher = globalT
     let bytes = 0;
     async function work() {
         for (let job = jobs.shift(); job; job = jobs.shift()) {
-            const response = await get('https://raw.githubusercontent.com/' + scan.owner + '/' + scan.repo + '/'
-                + encodePath(scan.ref) + '/' + encodePath(job.path), { signal }, fetcher);
+            const response = await get(rawUrl(scan, job.path), { signal }, fetcher);
             if (!response.ok) throw new Error('Could not download ' + job.path + ' from GitHub (error ' + response.status + ').');
             const content = new Uint8Array(await response.arrayBuffer());
             bytes += content.byteLength;
@@ -125,7 +164,7 @@ export async function downloadPlugins(scan, plugins, { signal, fetcher = globalT
         }
     }
     await Promise.all(Array.from({ length: 6 }, work));
-    return { archive: workspaceBackup(files), sources };
+    return { archive: workspaceBackup(files), files, sources };
 }
 
 export function repositoryUrl({ owner, repo, ref, path }) {

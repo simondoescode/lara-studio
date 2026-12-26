@@ -317,6 +317,14 @@ export function useWorkspace(initialSample, initialSize) {
         return importArchive(archive, scan.repo + '.zip', origins);
     }
 
+    /** The saved settings.yml of any plugin. A plugin without one can still be given details. */
+    async function readSettings(key) {
+        const index = await requestJson(route({ sourceIndex: '1' }), { cache: 'no-store' });
+        const file = index.files.find(item => item.id === key + '/settings.yml');
+        if (file && !file.writable) throw new Error('It is read-only.');
+        return file ? { text: file.text, revision: file.revision } : { text: 'strategy: static\n', revision: null };
+    }
+
     async function backupWorkspace() {
         if (pendingSaves.current.size) throw new Error('Wait for the current file save to finish, then try again.');
         await downloadZip(await previewRequest(route({ hosted: 'backup' })));
@@ -355,7 +363,7 @@ export function useWorkspace(initialSample, initialSize) {
     }
 
     return {
-        ...state, loading, error, notice, draftError, history, historyError, clearHistory: id => changeHistory(versions => moveHistory(versions,id,null)), load, save, saveAll, sources, manage, exportPlugin, importZip, importRepository, backupWorkspace, discardConflict,
+        ...state, loading, error, notice, draftError, history, historyError, clearHistory: id => changeHistory(versions => moveHistory(versions,id,null)), load, save, saveAll, sources, manage, readSettings, exportPlugin, importZip, importRepository, backupWorkspace, discardConflict,
         reloadFolder, switchFolder, reloadApp,
         retry: () => load(...requestedView.current),
         edit: (file, text) => dispatch({ type: 'edit', file, id: file.id, text }),
