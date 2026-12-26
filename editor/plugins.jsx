@@ -13,6 +13,7 @@ import { pluginIcons, starterIcons } from './plugin-icons.mjs';
 import { iconTile, toBase64 } from './plugin-details.mjs';
 import { StarterGallery } from './starter-gallery';
 import { sourceLabel } from './onboarding.mjs';
+import { useBusy } from './use-navigation';
 
 const drawerWidth = 300;
 
@@ -26,8 +27,9 @@ export function SidebarToggle({ open, docked, onClick }) {
     </Tooltip>;
 }
 
-export function ImportDialog({ model, onImported, onClose }) {
+export function ImportDialog({ model, onImported, onClose, onBusy }) {
     const [pending, setPending] = useState(false);
+    useBusy(onBusy, pending);
     const [error, setError] = useState('');
     async function choose(event) {
         const [file] = event.target.files;
@@ -232,7 +234,7 @@ function folderName(name) {
         .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 }
 
-export function PluginDialog({ operation, onClose, onGallery, onStateCreated, onDone, model }) {
+export function PluginDialog({ operation, onClose, onGallery, onStateCreated, onDone, onBusy, model }) {
     const { mode, plugin, fixtureContent } = operation;
     const stateMode = ['create-state','rename-state','delete-state'].includes(mode);
     const currentState = stateMode ? plugin.states.find(state => state.sample === model.workspace.view?.sample) : null;
@@ -250,6 +252,7 @@ export function PluginDialog({ operation, onClose, onGallery, onStateCreated, on
     const [name, setName] = useState(() => duplicating ? plugin.label.slice(0, 59).trimEnd() + ' Copy'
         : mode === 'rename' ? plugin.label : mode === 'rename-state' ? currentState?.label ?? '' : fixtureContent ? 'Transform output' : '');
     const [pending, setPending] = useState(false);
+    useBusy(onBusy, pending);
     const [error, setError] = useState('');
     const [startFrom, setStartFrom] = useState(fixtureContent ? 'provided' : 'saved');
     const slug = folderName(name);

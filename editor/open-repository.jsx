@@ -3,6 +3,7 @@ import {Alert,Box,Button,Checkbox,CircularProgress,Dialog,DialogActions,DialogCo
 import {Download,Search} from 'lucide-react';
 import {hosted} from './transport';
 import {PluginCard} from './plugin-card';
+import {useBusy} from './use-navigation';
 import {readDetails} from './plugin-details.mjs';
 
 const layoutNames={full:'Full',half_horizontal:'Half horizontal',half_vertical:'Half vertical',quadrant:'Quadrant'};
@@ -12,7 +13,7 @@ function details(plugin){
 }
 
 /** Lists the plugins in a repository. Nothing is added to the workspace until the person chooses. */
-export function OpenRepository({initial='',model,onImported,onClose}){
+export function OpenRepository({initial='',model,onImported,onClose,onFound,onBusy}){
     const [address,setAddress]=useState(initial);
     const [scan,setScan]=useState(null);
     const [chosen,setChosen]=useState([]);
@@ -32,6 +33,7 @@ export function OpenRepository({initial='',model,onImported,onClose}){
             if(controller.signal.aborted)return;
             const usable=found.plugins.filter(plugin=>!plugin.tooLarge);
             setScan(found);
+            onFound?.(value.trim());
             setChosen(usable.length===1?[usable[0].path]:[]);
             describe(found,controller.signal);
         }catch(failure){if(!controller.signal.aborted)setError(failure.message);}
@@ -59,6 +61,7 @@ export function OpenRepository({initial='',model,onImported,onClose}){
     const usable=scan?.plugins.filter(plugin=>!plugin.tooLarge)??[];
     const all=usable.length>0&&chosen.length===Math.min(usable.length,limit);
     const importing=busy==='import';
+    useBusy(onBusy,importing);
     const pictures=Boolean(scan?.plugins.some(plugin=>plugin.icon||plugin.thumbnail));
     const image=path=>path?hosted.github.raw(scan,path):undefined;
     return <Dialog open fullWidth maxWidth={pictures?'md':'sm'} onClose={()=>{if(!importing)onClose();}} aria-labelledby="open-repository-title">

@@ -19,7 +19,7 @@ export function ComponentLibrary({onInsert,onClose,embedded=false,canInsert=true
                 <Typography color="text.secondary" variant="body2">{component.description}</Typography>
                 {Object.entries(fields).map(([key,value])=><TextField key={key} label={key[0].toUpperCase()+key.slice(1)} value={value} onChange={event=>setFields(previous=>({...previous,[key]:event.target.value}))}/>)}
                 <Typography variant="subtitle2">Live example</Typography>
-                <Box component="iframe" title="Component example" sandbox="" srcDoc={'<!doctype html><html><body style="font:16px Arial,sans-serif;padding:8px;color:#000;background:#fff">'+markup+'</body></html>'} sx={{width:'100%',height:128,border:1,borderColor:'divider',borderRadius:1,bgcolor:'#fff'}}/>
+                <Box component="iframe" key={markup} title="Component example" sandbox="" srcDoc={'<!doctype html><html><body style="font:16px Arial,sans-serif;padding:8px;color:#000;background:#fff">'+markup+'</body></html>'} sx={{width:'100%',height:128,border:1,borderColor:'divider',borderRadius:1,bgcolor:'#fff'}}/>
                 <Box component="pre" sx={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',fontSize:12,m:0,p:1,bgcolor:'action.hover'}}>{markup}</Box>
             </Stack>
     </ToolSurface>;

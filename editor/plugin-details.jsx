@@ -8,11 +8,12 @@ import {PluginBadge} from './plugin-badge';
 import {IconPicker} from './icon-picker';
 import {capturePreview,prepareIcon,prepareThumbnail} from './plugin-images.mjs';
 import {categories,descriptionLimit,iconTile,readDetails,toBase64,updateDetails} from './plugin-details.mjs';
+import {useBusy} from './use-navigation';
 
 const dataUrl=({bytes,type})=>'data:'+type+';base64,'+toBase64(bytes);
 
 /** Sets what a plugin looks like in lists, the gallery and LaraPaper’s catalogue. */
-export function PluginDetails({plugin,sample,model,onSaved,onClose}){
+export function PluginDetails({onBusy,plugin,sample,model,onSaved,onClose}){
     // undefined is unchanged, null is removed.
     const [icon,setIcon]=useState();
     const [thumbnail,setThumbnail]=useState();
@@ -84,6 +85,7 @@ export function PluginDetails({plugin,sample,model,onSaved,onClose}){
     const set=(key,value)=>setDetails(old=>({...old,[key]:value}));
     const authorValid=!details.author.trim()||/^[a-z0-9-]{1,39}$/i.test(details.author.trim());
     const blocked=Boolean(busy);
+    useBusy(onBusy,busy==='save');
     return <Dialog open fullWidth maxWidth="sm" onClose={()=>{if(busy!=='save')onClose();}} aria-labelledby="plugin-details-title">
         <Box component="form" onSubmit={save} sx={{display:'flex',flexDirection:'column',minHeight:0}}>
             <DialogTitle id="plugin-details-title">Icon and details</DialogTitle>

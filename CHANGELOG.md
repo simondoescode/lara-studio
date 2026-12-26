@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- **Back and Forward work inside the editor.** They move between the files you opened, and Back closes the start screen, gallery, dialogs and the phone file drawer instead of leaving the page. On a phone, Back returns from code to the preview.
+- Preview updates no longer add hidden steps to the Back button.
+- A refresh keeps the gallery, start screen or GitHub repository you had open, and code or preview on a phone. `?screen=gallery` links straight to the gallery.
+- Back waits while an import or save is running. Plugins you have since deleted or renamed are passed over.
+- The browser tab shows the plugin's name.
+- The local preview server warns before closing a page with unsaved drafts.
+
 ## 1.0.0 — December 2026
 
 The first public release.
