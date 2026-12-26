@@ -58,7 +58,7 @@ async function openFromGitHub(browser){
     const zip=fs.readFileSync(await download.path());
     await page.getByText('Exported Weather.',{exact:true}).waitFor();
     await page.getByText('No unsaved files',{exact:true}).waitFor();
-    await checklist.getByText('3 of 5',{exact:true}).waitFor();
+    await checklist.getByText('3 of 6',{exact:true}).waitFor();
     // Dropping a ZIP anywhere imports it, even over the code editor.
     const transfer=await page.evaluateHandle(bytes=>{const data=new DataTransfer();data.items.add(new File([new Uint8Array(bytes)],'dropped.zip',{type:'application/zip'}));return data;},[...zip]);
     await page.dispatchEvent('.source-pane','dragenter',{dataTransfer:transfer});
@@ -165,6 +165,23 @@ async function pluginGallery(browser){
     const [download]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Download ZIP',exact:true}).click()]);
     const zip=fs.readFileSync(await download.path()).toString('latin1');
     for(const name of ['icon.svg','thumbnail.png'])assert.ok(zip.includes(name),name+' should be exported');
+    // A new plugin gets the icon of its starter unless another is picked, and the dialog leads to the gallery.
+    await page.getByRole('button',{name:'New plugin',exact:true}).click();
+    const create=page.getByRole('dialog',{name:'New plugin'});
+    await create.getByRole('radio',{name:'Weather',exact:true}).click();
+    await create.getByText('Icon: Weather',{exact:true}).waitFor();
+    await create.getByRole('button',{name:'Change icon',exact:true}).click();
+    await create.getByRole('button',{name:'Moon',exact:true}).click();
+    await create.getByRole('textbox',{name:'Plugin name'}).fill('Night sky');
+    if(screenshotDir)await page.screenshot({path:screenshotDir+'/new-plugin.png',animations:'disabled'});
+    await create.getByRole('button',{name:'Create plugin',exact:true}).click();
+    await page.getByText('Created Night sky.',{exact:true}).waitFor({timeout:90000});
+    assert.ok(await page.locator('header img.studio-plugin-icon').isVisible(),'A new plugin should have an icon');
+    await page.getByRole('button',{name:'New plugin',exact:true}).click();
+    await create.getByRole('button',{name:'Start from a gallery plugin instead',exact:true}).click();
+    await gallery.getByText('In your workspace',{exact:true}).waitFor();
+    await gallery.getByRole('button',{name:'Cancel',exact:true}).click();
+    await page.getByRole('region',{name:'Your first plugin'}).getByRole('button',{name:'Add an icon and description, done'}).waitFor();
     await page.setViewportSize({width:390,height:844});
     await page.keyboard.press('Control+k');
     await page.getByRole('textbox',{name:'Search commands'}).fill('plugin gallery');

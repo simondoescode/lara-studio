@@ -24,7 +24,7 @@ import { PluginDetails } from './plugin-details';
 import { PluginBadge } from './plugin-badge';
 import { Checklist } from './checklist';
 import { DropImport, Toast } from './feedback';
-import { checklistKey, completeStep, importSummary, restoreChecklist, shareAddress, sourceLabel } from './onboarding.mjs';
+import { checklistKey, checklistSteps, completeStep, importSummary, restoreChecklist, shareAddress, sourceLabel } from './onboarding.mjs';
 import { onboardingKey, version } from './release.mjs';
 
 import { Divider } from './ui';
@@ -214,6 +214,7 @@ function App() {
             if(id==='layouts')setCompare(true);else setRenderMode('eink');
             if(narrow)setMobileView('preview');else if(focus==='code')setFocus('workbench');
         }else if(id==='validate')openDeveloper('problems');
+        else if(id==='details')manage('details',active);
         else manage('export',active);
     }
     useEffect(()=>{if(workspace&&!loading)setOpenTabs(old=>rememberFileTab(reconcileFileTabs(old,catalog),currentFile(view,tab,selectedFile)));},[workspace,tab,selectedFile,loading]);
@@ -310,7 +311,7 @@ function App() {
     }
 
     function showChecklist(){
-        setChecklist(old=>({done:old.done.length===5?[]:old.done,hidden:false}));
+        setChecklist(old=>({done:old.done.length===checklistSteps.length?[]:old.done,hidden:false}));
         closeWelcome();openSidebar('explorer');
     }
     function manage(mode, plugin, fixtureContent) {
@@ -440,8 +441,8 @@ function App() {
         {importing&&<ImportDialog model={model} onImported={finishImport} onClose={()=>setImporting(false)}/>}
         {isHosted&&<DropImport enabled={canImport&&!operation&&!gallery&&repository===null} onDrop={dropImport}/>}
         <Toast toast={toast} onClose={()=>setToast(null)}/>
-        {operation?.mode==='details'&&<PluginDetails plugin={operation.plugin} sample={operation.plugin.key===view?.plugin?view.sample:operation.plugin.states[0].sample} model={model} onSaved={()=>{setOperation(null);notify('Saved the icon and details.');}} onClose={()=>setOperation(null)}/>}
-        {operation && operation.mode!=='details' && <PluginDialog operation={operation} model={model}
+        {operation?.mode==='details'&&<PluginDetails plugin={operation.plugin} sample={operation.plugin.key===view?.plugin?view.sample:operation.plugin.states[0].sample} model={model} onSaved={()=>{setOperation(null);complete('details');notify('Saved the icon and details.');}} onClose={()=>setOperation(null)}/>}
+        {operation && operation.mode!=='details' && <PluginDialog operation={operation} model={model} onGallery={canImport?()=>{setOperation(null);openGallery();}:undefined}
             onDone={finishOperation} onStateCreated={() => chooseTab('data')} onClose={() => setOperation(null)} />}
     </Box>;
 }

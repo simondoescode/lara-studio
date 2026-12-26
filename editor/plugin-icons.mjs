@@ -13,3 +13,5 @@ export const pluginIcons=[
     ['Family','people users',Users],['Cat','pet',Cat],['Dog','pet',Dog],['Plant','flower garden',Flower],['Nature','leaf environment',Leaf],['Bins','recycle rubbish',Recycle],
     ['Server','uptime status',Server],['Code','developer programming',CodeXml],['AI','robot bot',Bot],['Plugin','puzzle other',Puzzle],
 ];
+/** The icon a new plugin gets when nobody picks one. */
+export const starterIcons={blank:'Plugin',calendar:'Calendar',weather:'Weather',photo:'Photo',dashboard:'Bars',chart:'Trend',api:'Code'};

@@ -77,6 +77,20 @@ function replacePluginFile(string $path, string $content): bool
     return $written;
 }
 
+/** Returns the extension and content of an uploaded image, or stops the request. */
+function checkPluginImage(string $kind, mixed $encoded): array
+{
+    ['limit' => $limit, 'extensions' => $extensions] = PREVIEW_IMAGES[$kind];
+    $content = is_string($encoded) ? base64_decode($encoded, true) : false;
+    $extension = $content === false || strlen($content) > $limit ? null : previewImageExtension($content);
+    if ($extension === null || !in_array($extension, $extensions, true)) {
+        draftError($kind === 'icon'
+            ? 'Choose an SVG, PNG, WebP or JPEG icon under 100 KB. An SVG cannot contain scripts or outside links.'
+            : 'Choose a PNG, WebP or JPEG thumbnail under 500 KB.', 422);
+    }
+    return [$extension, $content];
+}
+
 /** Sets or removes a plugin’s icon and thumbnail and, with a matching revision, its settings.yml. */
 function savePluginDetails(string $directory, array $request): void
 {
@@ -85,7 +99,7 @@ function savePluginDetails(string $directory, array $request): void
     }
     // Check everything before changing anything.
     $images = [];
-    foreach (PREVIEW_IMAGES as $kind => ['limit' => $limit, 'extensions' => $extensions]) {
+    foreach (array_keys(PREVIEW_IMAGES) as $kind) {
         if (!array_key_exists($kind, $request)) {
             continue;
         }
@@ -93,14 +107,7 @@ function savePluginDetails(string $directory, array $request): void
             $images[$kind] = null;
             continue;
         }
-        $content = is_string($request[$kind]) ? base64_decode($request[$kind], true) : false;
-        $extension = $content === false || strlen($content) > $limit ? null : previewImageExtension($content);
-        if ($extension === null || !in_array($extension, $extensions, true)) {
-            draftError($kind === 'icon'
-                ? 'Choose an SVG, PNG, WebP or JPEG icon under 100 KB. An SVG cannot contain scripts or outside links.'
-                : 'Choose a PNG, WebP or JPEG thumbnail under 500 KB.', 422);
-        }
-        $images[$kind] = [$extension, $content];
+        $images[$kind] = checkPluginImage($kind, $request[$kind]);
     }
     $settings = $request['settings'] ?? null;
     $path = $directory . '/settings.yml';

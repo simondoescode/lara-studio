@@ -4,6 +4,7 @@ export const checklistSteps=[
     {id:'layouts',label:'See all four layouts',hint:'One template can fill every slot size.'},
     {id:'eink',label:'Preview in e-ink greys',hint:'Check contrast before it reaches the device.'},
     {id:'validate',label:'Validate the plugin',hint:'Render every layout and look for overflow.'},
+    {id:'details',label:'Add an icon and description',hint:'Make it easy to recognise and share.'},
     {id:'export',label:'Export the recipe ZIP',hint:'Import it into LaraPaper.'},
 ];
 const ids=checklistSteps.map(step=>step.id);
