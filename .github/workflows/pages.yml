@@ -83,3 +83,22 @@ jobs:
     steps:
       - uses: actions/deploy-pages@v4
         id: deploy
+
+  # Publishes a GitHub release when the version in editor/release.mjs does not have one yet.
+  release:
+    if: github.ref == 'refs/heads/main'
+    needs: deploy
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node scripts/release.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
