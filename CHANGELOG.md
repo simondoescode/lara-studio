@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- **Examples come from the plugin gallery.** Daily Brief and Energy Dashboard moved there, so Studio no longer includes any plugins and a new workspace starts empty. Saved workspaces keep their copies, and unsaved edits to the old examples get their files back.
+- The start screen suggests gallery plugins you can import with one click.
 - **Back and Forward work inside the editor.** They move between the files you opened, and Back closes the start screen, gallery, dialogs and the phone file drawer instead of leaving the page. On a phone, Back returns from code to the preview.
 - Preview updates no longer add hidden steps to the Back button.
 - A refresh keeps the gallery, start screen or GitHub repository you had open, and code or preview on a phone. `?screen=gallery` links straight to the gallery.

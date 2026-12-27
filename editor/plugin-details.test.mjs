@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {filterGallery,iconTile,readDetails,toBase64,updateDetails} from './plugin-details.mjs';
+import {filterGallery,suggestPlugins,iconTile,readDetails,toBase64,updateDetails} from './plugin-details.mjs';
 import {readFields} from './transform-playground.mjs';
 
 const details={description:'Trains near you: live',categories:['travel','life'],author:'acme'};
@@ -35,4 +35,9 @@ test('gallery search matches every word and the category',()=>{
 test('icons are encoded for saving',()=>{
     assert.equal(toBase64(new Uint8Array(70000).fill(65)),Buffer.alloc(70000,65).toString('base64'));
     assert.match(iconTile('<path d="M0 0"></path>'),/^<svg [^>]+viewBox="0 0 48 48">.*<path d="M0 0"><\/path><\/g><\/svg>\n$/);
+});
+test('the start screen suggests examples first and skips plugins already imported',()=>{
+    const gallery={owner:'acme',repo:'plugins',plugins:['clock','daily-brief','energy-dashboard','rail'].map(name=>({name,path:'plugins/'+name}))};
+    assert.deepEqual(suggestPlugins(gallery,[],3).map(p=>p.name),['daily-brief','energy-dashboard','clock']);
+    assert.deepEqual(suggestPlugins(gallery,[undefined,{owner:'acme',repo:'plugins',path:'plugins/daily-brief'}]).map(p=>p.name),['energy-dashboard','clock','rail']);
 });

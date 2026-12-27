@@ -49,3 +49,12 @@ export function filterGallery(plugins,query,category){
     return plugins.filter(plugin=>(!category||plugin.categories.includes(category))
         &&terms.every(term=>[plugin.title,plugin.description,plugin.author,...plugin.categories].join(' ').toLowerCase().includes(term)));
 }
+
+// Examples that need no accounts or setup come first.
+const examples=['daily-brief','energy-dashboard'];
+/** A few gallery plugins for the start screen, without those already in the workspace. */
+export function suggestPlugins(gallery,sources,count=4){
+    const added=new Set(sources.filter(source=>source?.owner===gallery.owner&&source.repo===gallery.repo).map(source=>source.path));
+    const rest=gallery.plugins.filter(plugin=>!added.has(plugin.path));
+    return [...rest.filter(plugin=>examples.includes(plugin.name)),...rest.filter(plugin=>!examples.includes(plugin.name))].slice(0,count);
+}

@@ -50,7 +50,6 @@ await Promise.all([
         ...await filesIn(join(root, 'renderer')).then(paths => paths.filter(path => path.endsWith('.php'))),
         ...await filesIn(join(root, 'vendor')).then(paths => paths.filter(path => !path.includes(join('vendor', 'bin')))),
     ], 'php.zip'),
-    archive(await filesIn(join(root, 'plugins')), 'starters.zip'),
     ...['entry', 'worker'].map(name => build({
         entryPoints: [join(here, name + '.js')],
         outfile: join(output, name + '.js'),
@@ -60,13 +59,6 @@ await Promise.all([
         external: ['./runtime/*', './app.js', 'worker_threads'],
     })),
 ]);
-// Keep example recipe downloads available to existing workspaces without overwriting files.
-await mkdir(join(output,'examples'),{recursive:true});
-for(const key of ['example-daily-brief','example-energy-dashboard']) {
-    const directory=join(root,'plugins',key);
-    const entries=await Promise.all((await filesIn(directory)).map(async path=>[relative(directory,path).replaceAll('\\','/'),await readFile(path)]));
-    await writeFile(join(output,'examples',key+'.zip'),zipSync(Object.fromEntries(entries)));
-}
 await bundleFramework(output);
 const assets = await filesIn(output);
 const hash = createHash('sha256');

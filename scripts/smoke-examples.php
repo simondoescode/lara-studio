@@ -1,7 +1,16 @@
 <?php
 declare(strict_types=1);
-$root = dirname(__DIR__);
-foreach (['example-daily-brief'=>['busy','empty'],'example-energy-dashboard'=>['normal','missing']] as $plugin=>$states) {
+$source = dirname(__DIR__);
+// The preview reads the plugins folder next to it, so render the test plugins from a temporary copy.
+$root = sys_get_temp_dir().'/lara-studio-smoke-'.getmypid();
+mkdir($root);
+register_shutdown_function(fn () => exec('rm -rf '.escapeshellarg($root)));
+foreach (['preview'=>'preview','renderer'=>'renderer','tests/plugins'=>'plugins'] as $from=>$to) {
+    exec('cp -R '.escapeshellarg($source.'/'.$from).' '.escapeshellarg($root.'/'.$to), $copied, $failed);
+    if ($failed) throw new RuntimeException("Could not copy $from.");
+}
+symlink($source.'/vendor', $root.'/vendor');
+foreach (['daily-brief'=>['busy','empty'],'energy-dashboard'=>['normal','some-missing']] as $plugin=>$states) {
     foreach ($states as $state) {
         foreach (['full','half_vertical','half_horizontal','quadrant'] as $layout) {
             $query = http_build_query(['screen'=>'1','sample'=>$plugin.'/'.$state,'size'=>$layout]);
@@ -10,7 +19,7 @@ foreach (['example-daily-brief'=>['busy','empty'],'example-energy-dashboard'=>['
             if (!is_resource($process)) throw new RuntimeException('Cannot start preview smoke test.');
             fclose($pipes[0]); $output=stream_get_contents($pipes[1]); fclose($pipes[1]); $errors=stream_get_contents($pipes[2]); fclose($pipes[2]);
             $exit=proc_close($process);
-            if ($exit!==0 || !str_contains($output,'<!doctype html>') || !str_contains($output,$plugin==='example-daily-brief'?'Daily brief':'Energy overview') || trim($errors)!=='') {
+            if ($exit!==0 || !str_contains($output,'<!doctype html>') || !str_contains($output,$plugin==='daily-brief'?'Daily brief':'Energy overview') || trim($errors)!=='') {
                 throw new RuntimeException("Example failed: $query\n$errors\n".substr($output,0,500));
             }
             echo "OK $plugin/$state $layout\n";
