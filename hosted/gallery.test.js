@@ -38,9 +38,17 @@ test('repositories can carry an icon and thumbnail for each plugin', () => {
 test('unsaved edits to an example that moved get their files back', async () => {
     const options = { fetcher: serve({ version: 1, plugins: [calendar] }) };
     const drafts = async () => ({ 'family-calendar/full.blade.php': { text: 'mine' } });
-    const restored = await restoreMovedExamples({ 'example-daily-brief/full.blade.php': 1 }, drafts, options);
+    const restored = await restoreMovedExamples({ 'clock/full.blade.php': 1 }, drafts, options);
     assert.deepEqual(Object.keys(restored).sort(), calendar.files.map(file => 'family-calendar/' + file.name).sort());
     const unused = { fetcher: () => assert.fail('Nothing should be downloaded') };
     assert.equal(await restoreMovedExamples({ 'family-calendar/full.blade.php': 1 }, drafts, unused), null);
     assert.equal(await restoreMovedExamples({}, async () => ({ 'clock/full.blade.php': {} }), unused), null);
+});
+
+test('an example that was renamed in the gallery comes back under its old names', async () => {
+    const energy = { ...calendar, path: 'plugins/energy-dashboard', name: 'energy-dashboard', icon: null, thumbnail: null,
+        files: ['full.blade.php', 'fixtures/normal.json', 'fixtures/some-missing.json'].map(name => ({ path: 'plugins/energy-dashboard/' + name, name, size: 9 })) };
+    const drafts = async () => ({ 'example-energy-dashboard/fixtures/missing.json': { text: '{}' } });
+    const restored = await restoreMovedExamples({}, drafts, { fetcher: serve({ version: 1, plugins: [calendar, energy] }) });
+    assert.deepEqual(Object.keys(restored).sort(), ['fixtures/missing.json', 'fixtures/normal.json', 'full.blade.php'].map(name => 'example-energy-dashboard/' + name));
 });

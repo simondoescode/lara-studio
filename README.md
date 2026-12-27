@@ -61,7 +61,7 @@ Building a plugin for an e-ink dashboard usually means a slow loop: edit the tem
 ## Quick start
 
 1. **[Open the editor](https://simondoescode.github.io/lara-studio/).** The first load downloads the PHP runtime, which takes a few seconds.
-2. On the start screen, choose an example, **New plugin**, **Plugin gallery** or **Open from GitHub**.
+2. On the start screen, import a suggested gallery plugin, or choose **New plugin**, **Plugin gallery** or **Open from GitHub**.
 3. Edit the Blade template or the sample JSON and watch the preview update.
 4. Switch **Rendering** to **2-bit e-ink** and click **All** to see every layout size.
 5. Open **Problems** and run **Validate plugin**, then click **Export** and import the recipe into LaraPaper.
@@ -77,8 +77,10 @@ The [getting-started guide](docs/getting-started.md) walks through this in more 
 | **Family Calendar** | Today's events, an hourly forecast and upcoming events, from a Google Calendar iCal feed and Open-Meteo. |
 | **Google Photos** | A photo from a shared album, chosen by a JavaScript transform. |
 | **Home Assistant** | Selected sensor readings in a responsive grid. |
+| **Daily Brief** | A sample agenda to learn from. No setup. |
+| **Energy Dashboard** | A sample energy chart to learn from. No setup. |
 
-[Setup steps and how to add your own plugin](https://github.com/simondoescode/lara-studio-plugins#readme) are in that repository. **Daily Brief** and **Energy Dashboard** are built into Studio, so there is always something to open offline.
+[Setup steps and how to add your own plugin](https://github.com/simondoescode/lara-studio-plugins#readme) are in that repository. No plugins are built into Studio itself. Offline, use **New plugin** and its starter templates.
 
 ## Share your plugin
 

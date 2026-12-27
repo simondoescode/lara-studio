@@ -5,7 +5,7 @@ The editor is a browser-first workspace for **Blade** plugins. It runs a local P
 ## Build your first plugin
 
 1. Open the hosted editor at [GitHub Pages](https://simondoescode.github.io/lara-studio/).
-2. On the start screen, choose **Daily brief** or **Energy dashboard**, create a **New plugin** from a starter, or import one from the **Plugin gallery** or with **Open from GitHub**. The **Your first plugin** checklist in the sidebar walks through the steps below.
+2. On the start screen, import **Daily Brief** or **Energy Dashboard** from the gallery suggestions, create a **New plugin** from a starter, or pick another from the **Plugin gallery** or with **Open from GitHub**. The **Your first plugin** checklist in the sidebar walks through the steps below.
 3. Open **Sample JSON** and change a value. The display updates from the draft.
 4. Edit **Blade** and use **Components**, **Data explorer** or **Assets**. Shared styles and markup belong in **Shared**.
 5. Choose **All** in the display toolbar for all four layouts, then change Rendering to 2-bit e-ink.
@@ -32,7 +32,7 @@ The editor is a browser-first workspace for **Blade** plugins. It runs a local P
 
 ## Example recipes
 
-Daily brief demonstrates shared styles, arrays, empty states and size-aware layout. Energy dashboard demonstrates nested metrics, bar charts and missing data. All data is fictional and neither example needs API credentials. Existing workspaces are not overwritten: open the start screen (Help) and choose Import Daily brief or Import Energy dashboard to add missing examples, or download [Daily brief](https://simondoescode.github.io/lara-studio/examples/example-daily-brief.zip) and [Energy dashboard](https://simondoescode.github.io/lara-studio/examples/example-energy-dashboard.zip) and import their ZIPs.
+Daily Brief demonstrates shared styles, arrays, empty states and size-aware layout. Energy Dashboard demonstrates nested metrics, bar charts and missing data. All data is fictional and neither example needs API credentials. Both are in the **Plugin gallery**, so importing them needs a connection. Plugins you have imported work offline.
 
 ## Troubleshooting
 

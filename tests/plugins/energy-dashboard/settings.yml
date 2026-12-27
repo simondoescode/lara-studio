@@ -1,0 +1,9 @@
+name: Energy Dashboard
+strategy: static
+custom_fields:
+  - keyname: author_bio
+    name: About This Plugin
+    field_type: author_bio
+    description: A week of energy use as a bar chart, made to learn from. Sample data only, no setup.
+    category: environment,life
+    github_url: https://github.com/simondoescode/lara-studio-plugins

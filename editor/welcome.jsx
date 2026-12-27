@@ -3,8 +3,10 @@ import {Alert,Box,Button,ButtonBase,Dialog,DialogContent,IconButton,Stack,Typogr
 import {BookOpen,FolderOpen,Github,LayoutGrid,ListChecks,Plus,Upload,X} from 'lucide-react';
 import {StudioMark} from './studio-shell';
 import {PluginBadge} from './plugin-badge';
-import {availableExamples,examples,version} from './release.mjs';
+import {version} from './release.mjs';
 import {hosted} from './transport';
+import {suggestPlugins} from './plugin-details.mjs';
+import {useBusy} from './use-navigation';
 
 function Action({Icon,title,description,onClick,disabled,primary}){
     return <ButtonBase className={'studio-start-action'+(primary?' is-primary':'')} aria-label={title} aria-describedby={'start-'+title.replaceAll(' ','-')} onClick={onClick} disabled={disabled}>
@@ -12,16 +14,23 @@ function Action({Icon,title,description,onClick,disabled,primary}){
         <Box><Typography component="span" variant="body2" sx={{fontWeight:600,display:'block'}}>{title}</Typography><Typography id={'start-'+title.replaceAll(' ','-')} component="span" variant="caption" color="text.secondary" sx={{display:'block'}}>{description}</Typography></Box>
     </ButtonBase>;
 }
-export function Welcome({catalog,active,sources,canManage,isHosted,single,onOpenPlugin,onCreate,onGallery,onRepository,onImport,onOpenFolder,onRecentFolder,onChecklist,onClose,onImportExample}){
-    const sample=availableExamples(catalog);
-    const missing=onImportExample?examples.filter(e=>!sample.some(s=>s.key===e.key)):[];
-    const [importing,setImporting]=useState(false),[error,setError]=useState('');
+export function Welcome({catalog,active,sources,canManage,isHosted,single,onOpenPlugin,onGalleryPlugin,onCreate,onGallery,onRepository,onImport,onOpenFolder,onRecentFolder,onChecklist,onClose,onBusy}){
+    const [gallery,setGallery]=useState(null),[offline,setOffline]=useState(false);
+    const [importing,setImporting]=useState(''),[error,setError]=useState('');
     const [folders,setFolders]=useState([]);
     useEffect(()=>{hosted?.readFolders?.().then(setFolders).catch(()=>{});},[]);
-    async function install(example){setImporting(true);setError('');try{await onImportExample(example.key);onClose();}catch(e){setError(e.message);}finally{setImporting(false);}}
+    const browsable=isHosted&&canManage&&!single;
+    useEffect(()=>{
+        if(!browsable)return;
+        const controller=new AbortController();
+        hosted.github.gallery({signal:controller.signal}).then(setGallery).catch(()=>{if(!controller.signal.aborted)setOffline(true);});
+        return()=>controller.abort();
+    },[browsable]);
+    useBusy(onBusy,Boolean(importing));
+    async function install(plugin){setImporting(plugin.path);setError('');try{await onGalleryPlugin(gallery,plugin);}catch(e){setError(e.message);setImporting('');}}
     async function folder(action){setError('');try{await action();}catch(e){if(e.name!=='AbortError')setError(e.message);}}
-    const mine=catalog.filter(plugin=>!examples.some(example=>example.key===plugin.key));
-    const item=(key,title,description,onClick,{icon,...props}={})=><ButtonBase key={key} className="studio-start-item" onClick={onClick} {...props}><PluginBadge name={title} icon={icon} size={26}/><Box sx={{minWidth:0}}><Typography component="span" variant="body2" noWrap sx={{display:'block'}}>{title}</Typography>{description&&<Typography component="span" variant="caption" color="text.secondary" sx={{display:'block'}}>{description}</Typography>}</Box></ButtonBase>;
+    const suggested=gallery?suggestPlugins(gallery,catalog.map(plugin=>sources[plugin.key])):[];
+    const item=(key,title,description,onClick,{icon,image,...props}={})=><ButtonBase key={key} className="studio-start-item" onClick={onClick} {...props}>{image?<img src={image} alt="" width={26} height={26} className="studio-plugin-icon"/>:<PluginBadge name={title} icon={icon} size={26}/>}<Box sx={{minWidth:0}}><Typography component="span" variant="body2" noWrap sx={{display:'block'}}>{title}</Typography>{description&&<Typography component="span" variant="caption" color="text.secondary" sx={{display:'block'}}>{description}</Typography>}</Box></ButtonBase>;
     return <Dialog open fullWidth maxWidth="md" onClose={onClose} aria-labelledby="welcome-title">
         <DialogContent className="studio-start">
             <Stack direction="row" spacing={1.5} sx={{alignItems:'center'}}>
@@ -40,11 +49,15 @@ export function Welcome({catalog,active,sources,canManage,isHosted,single,onOpen
                     {folders.length>0&&<Box sx={{mt:1}}><Typography variant="caption" color="text.secondary">Recent folders</Typography>{folders.slice(0,3).map(entry=><Button key={entry.id} size="small" sx={{display:'flex'}} startIcon={<FolderOpen size={14}/>} onClick={()=>folder(()=>onRecentFolder(entry))}>{entry.name}</Button>)}</Box>}
                 </Box>
                 <Box component="section" aria-labelledby="learn-heading">
-                    <Typography id="learn-heading" variant="subtitle2" component="h3">Learn from an example</Typography>
-                    {sample.map(e=>item(e.key,e.title,e.description,()=>{onOpenPlugin(e.plugin);onClose();},{icon:e.plugin.icon}))}
-                    {missing.map(e=>item(e.key,'Import '+e.title,e.description,()=>install(e),{disabled:importing}))}
-                    {mine.length>0&&<><Typography variant="subtitle2" component="h3" sx={{mt:1.5}}>In this workspace</Typography>
-                        <Box className="studio-start-plugins">{mine.map(plugin=>item(plugin.key,plugin.label,plugin.key===active?'Open now':sources[plugin.key]?sources[plugin.key].owner+'/'+sources[plugin.key].repo:null,()=>{onOpenPlugin(plugin);onClose();},{icon:plugin.icon}))}</Box></>}
+                    <Typography id="learn-heading" variant="subtitle2" component="h3">{browsable?'Try one from the gallery':'In this workspace'}</Typography>
+                    {browsable&&<>
+                        {suggested.map(plugin=>item(plugin.path,plugin.title,importing===plugin.path?'Importing…':plugin.description,()=>install(plugin),{image:plugin.icon&&hosted.github.raw(gallery,plugin.icon),disabled:Boolean(importing)}))}
+                        {!gallery&&<Typography role="status" variant="body2" color="text.secondary" sx={{px:1,py:0.75}}>{offline?'The gallery needs a connection. You can still start from a template with New plugin.':'Loading the gallery…'}</Typography>}
+                        {gallery&&<Button size="small" startIcon={<LayoutGrid size={14}/>} onClick={onGallery} disabled={Boolean(importing)}>See all {gallery.plugins.length} plugins</Button>}
+                    </>}
+                    {catalog.length>0?<>{browsable&&<Typography variant="subtitle2" component="h3" sx={{mt:1.5}}>In this workspace</Typography>}
+                        <Box className="studio-start-plugins">{catalog.map(plugin=>item(plugin.key,plugin.label,plugin.key===active?'Open now':sources[plugin.key]?sources[plugin.key].owner+'/'+sources[plugin.key].repo:null,()=>{onOpenPlugin(plugin);onClose();},{icon:plugin.icon}))}</Box></>
+                        :!browsable&&<Typography variant="body2" color="text.secondary">No plugins yet.</Typography>}
                 </Box>
             </Box>
             {error&&<Alert severity="error">{error}</Alert>}

@@ -11,6 +11,21 @@ const repositoryFiles={
     'weather/fixtures/sunny.json':'{"temp":21}',
     'old/full.liquid':'{{ liquid }}',
 };
+// The gallery is served from the test plugins in this checkout.
+const path=require('node:path');
+const testPlugins=path.join(__dirname,'..','tests','plugins');
+const walk=directory=>fs.readdirSync(directory,{withFileTypes:true}).flatMap(entry=>entry.isDirectory()?walk(path.join(directory,entry.name)):[path.join(directory,entry.name)]);
+const testGallery={version:1,plugins:['daily-brief','energy-dashboard'].map(name=>({path:'plugins/'+name,name,title:name==='daily-brief'?'Daily Brief':'Energy Dashboard',description:'Sample data only.',categories:['life'],author:'acme',
+    icon:'plugins/'+name+'/icon.svg',thumbnail:'plugins/'+name+'/thumbnail.png',layouts:['full'],samples:2,
+    files:walk(path.join(testPlugins,name)).map(file=>path.relative(path.join(testPlugins,name),file).split(path.sep).join('/')).map(file=>({name:file,path:'plugins/'+name+'/'+file,size:100}))}))};
+function serveTestGallery(route){
+    const headers={'access-control-allow-origin':'*'};
+    const name=decodeURIComponent(new URL(route.request().url()).pathname).split('/').slice(4).join('/');
+    if(name==='index.json')return route.fulfill({headers,json:testGallery});
+    const file=path.join(testPlugins,name.replace(/^plugins\//,''));
+    return name.startsWith('plugins/')&&fs.existsSync(file)?route.fulfill({headers,path:file}):route.fulfill({status:404,headers});
+}
+const startPlugin=(page,title)=>page.getByRole('dialog',{name:'Build better e-ink plugins'}).getByRole('button',{name:new RegExp('^'+title)}).click({timeout:90000});
 async function openFromGitHub(browser){
     const context=await browser.newContext({acceptDownloads:true,viewport:{width:1360,height:850}});
     const headers={'access-control-allow-origin':'*'};
@@ -108,7 +123,7 @@ async function browserNavigation(browser){
     await context.route('https://api.github.com/**',route=>route.fulfill({headers,json:{tree:Object.keys(repositoryFiles).map(path=>({type:'blob',mode:'100644',path,size:100}))}}));
     await context.route('https://raw.githubusercontent.com/**',async route=>{
         const path=new URL(route.request().url()).pathname.split('/').slice(4).join('/');
-        if(path==='index.json')return route.fulfill({headers,json:{version:1,plugins:[]}});
+        if(path==='index.json'||path.startsWith('plugins/'))return serveTestGallery(route);
         await held;
         return route.fulfill({headers,body:repositoryFiles[path]});
     });
@@ -126,9 +141,13 @@ async function browserNavigation(browser){
     await at('screen','gallery');
     await back();
     await gallery.waitFor({state:'detached'});
-    await start.getByRole('button',{name:'Skip',exact:true}).click();
+    await startPlugin(page,'Energy Dashboard');
+    await page.getByText('Imported energy-dashboard.',{exact:true}).waitFor({timeout:90000});
+    await page.getByRole('button',{name:'Help and getting started'}).click();
+    await startPlugin(page,'Daily Brief');
+    await page.getByText('Imported daily-brief.',{exact:true}).waitFor({timeout:90000});
     await at('screen',null);
-    const files=page.getByRole('group',{name:'Example Daily Brief files'});
+    const files=page.getByRole('group',{name:'Daily Brief files'});
     const preview=page.locator('.screen iframe').first();
     await preview.waitFor({timeout:90000});
     // Rendering an edit must not add steps.
@@ -144,14 +163,14 @@ async function browserNavigation(browser){
     // Back and Forward follow the files, and drafts survive.
     await files.getByRole('button',{name:'Open empty.json',exact:true}).click();
     await current('empty.json');
-    await at('sample','example-daily-brief/empty');
+    await at('sample','daily-brief/empty');
     await files.getByRole('button',{name:'Open settings.yml',exact:true}).click();
     await current('settings.yml');
     await back();
     await current('empty.json');
     await back();
     await current('full.blade.php');
-    await at('sample','example-daily-brief/busy');
+    await at('sample','daily-brief/busy');
     await editor.getByText('two').waitFor();
     await forward();
     await current('empty.json');
@@ -174,15 +193,15 @@ async function browserNavigation(browser){
     await at('screen',null);
     await current('empty.json');
     // A deleted plugin is passed over.
-    await page.getByRole('button',{name:'Actions for Example Energy Dashboard',exact:true}).waitFor();
-    await page.getByRole('button',{name:/^Example Energy Dashboard/}).click();
-    await page.getByRole('group',{name:'Example Energy Dashboard files'}).getByRole('button',{name:'Open settings.yml',exact:true}).click();
+    await page.getByRole('button',{name:'Actions for Energy Dashboard',exact:true}).waitFor();
+    await page.getByRole('button',{name:/^Energy Dashboard/}).click();
+    await page.getByRole('group',{name:'Energy Dashboard files'}).getByRole('button',{name:'Open settings.yml',exact:true}).click();
     await page.waitForFunction(()=>location.search.includes('energy-dashboard%2Fsettings.yml'));
-    await files.or(page.getByRole('button',{name:/^Example Daily Brief/})).first().waitFor();
-    if(!await files.count())await page.getByRole('button',{name:/^Example Daily Brief/}).click();
+    await files.or(page.getByRole('button',{name:/^Daily Brief/})).first().waitFor();
+    if(!await files.count())await page.getByRole('button',{name:/^Daily Brief/}).click();
     await files.getByRole('button',{name:'Open settings.yml',exact:true}).click();
     await page.waitForFunction(()=>location.search.includes('daily-brief%2Fsettings.yml'));
-    await page.getByRole('button',{name:'Actions for Example Energy Dashboard',exact:true}).click();
+    await page.getByRole('button',{name:'Actions for Energy Dashboard',exact:true}).click();
     await page.getByRole('menuitem',{name:'Delete',exact:true}).click();
     await page.getByRole('button',{name:'Delete plugin',exact:true}).click();
     await page.getByText(/^Deleted /).waitFor({timeout:30000});
@@ -330,16 +349,27 @@ async function pluginGallery(browser){
     try {
         const page=await browser.newPage();
         page.on('pageerror',error=>console.error('Browser error:',error.message));
-        await page.goto('http://127.0.0.1:8080/?sample=example-daily-brief/busy',{waitUntil:'domcontentloaded'});
-        await page.getByRole('heading',{name:'Build better e-ink plugins'}).waitFor({timeout:90000});
-        await page.getByRole('button',{name:'Skip',exact:true}).click();
+        await page.context().route('https://raw.githubusercontent.com/**',serveTestGallery);
+        await page.goto('http://127.0.0.1:8080/',{waitUntil:'domcontentloaded'});
+        // A new workspace is empty and leads to the gallery or a starter.
+        const start=page.getByRole('dialog',{name:'Build better e-ink plugins'});
+        await start.getByRole('button',{name:'See all 2 plugins',exact:true}).waitFor({timeout:90000});
+        if(screenshotDir)await page.screenshot({path:screenshotDir+'/first-visit.png',animations:'disabled'});
+        await start.getByRole('button',{name:'Guide me through it',exact:true}).click();
+        await page.getByRole('dialog',{name:'New plugin'}).getByRole('button',{name:'Cancel',exact:true}).click();
+        await page.getByRole('heading',{name:'No plugins yet',exact:true}).waitFor();
+        if(screenshotDir)await page.screenshot({path:screenshotDir+'/empty-workspace.png',animations:'disabled'});
+        await page.locator('.empty-content').getByRole('button',{name:'Plugin gallery',exact:true}).click();
+        await page.getByRole('dialog',{name:'Plugin gallery'}).getByRole('button',{name:'Cancel',exact:true}).click();
+        await page.getByRole('button',{name:'Open start screen',exact:true}).click();
+        await startPlugin(page,'Daily Brief');
         await page.getByRole('heading',{name:'Editor',exact:true}).waitFor();
         const frame=page.locator('.screen iframe').first();
         await frame.waitFor({timeout:90000});
         await page.frameLocator('.screen iframe').first().getByText('Team catch-up',{exact:true}).waitFor({timeout:90000});
         await page.getByRole('button',{name:'Help and getting started'}).click();
         await page.getByRole('heading',{name:'Build better e-ink plugins'}).waitFor();
-        await page.getByRole('dialog').getByRole('button',{name:/Energy dashboard.*static energy/i}).click();
+        await page.getByRole('dialog').getByRole('button',{name:/^Energy Dashboard/}).click();
         await page.frameLocator('.screen iframe').first().getByText('Energy overview',{exact:true}).waitFor({timeout:90000});
         assert.ok((await page.title()).includes('Lara Studio'));
         await page.getByRole('button',{name:'Display settings'}).click();
@@ -350,26 +380,26 @@ async function pluginGallery(browser){
         await page.keyboard.press('Enter');
         await page.getByRole('region',{name:'Search workspace'}).waitFor();
         await page.getByRole('textbox',{name:'Find text'}).fill('Energy overview');
-        await page.getByText(/example-energy-dashboard\/full.blade.php:/).first().waitFor({timeout:90000});
+        await page.getByText(/energy-dashboard\/full.blade.php:/).first().waitFor({timeout:90000});
         await page.getByRole('navigation',{name:'Studio activity'}).getByRole('button',{name:'Explorer',exact:true}).click();
         await page.getByRole('button',{name:'Code only',exact:true}).click();
         await page.locator('.preview-pane').waitFor({state:'hidden'});
         await page.getByRole('button',{name:'Workbench',exact:true}).click();
         await page.locator('.preview-pane').waitFor({state:'visible'});
         await page.getByRole('button',{name:'Open settings.yml',exact:true}).click();
-        await page.getByRole('button',{name:'Switch to example-energy-dashboard/settings.yml',exact:true}).waitFor();
-        await page.getByRole('button',{name:'Example Daily Brief',exact:true}).click();
-        await page.getByRole('group',{name:'Example Daily Brief files'}).getByRole('button',{name:'Open full.blade.php',exact:true}).click();
+        await page.getByRole('button',{name:'Switch to energy-dashboard/settings.yml',exact:true}).waitFor();
+        if(!await page.getByRole('group',{name:'Daily Brief files'}).count())await page.getByRole('button',{name:/^Daily Brief/}).click();
+        await page.getByRole('group',{name:'Daily Brief files'}).getByRole('button',{name:'Open full.blade.php',exact:true}).click();
         await page.frameLocator('.screen iframe').first().getByText('Team catch-up',{exact:true}).waitFor({timeout:90000});
-        await page.getByRole('button',{name:'Switch to example-energy-dashboard/settings.yml',exact:true}).click();
+        await page.getByRole('button',{name:'Switch to energy-dashboard/settings.yml',exact:true}).click();
         await page.frameLocator('.screen iframe').first().getByText('Energy overview',{exact:true}).waitFor({timeout:90000});
-        await page.getByRole('button',{name:'Close example-daily-brief/full.blade.php',exact:true}).click();
-        assert.equal(await page.getByRole('button',{name:'Switch to example-daily-brief/full.blade.php',exact:true}).count(),0);
+        await page.getByRole('button',{name:'Close daily-brief/full.blade.php',exact:true}).click();
+        assert.equal(await page.getByRole('button',{name:'Switch to daily-brief/full.blade.php',exact:true}).count(),0);
         await page.getByRole('navigation',{name:'Studio activity'}).getByRole('button',{name:'Build tools',exact:true}).click();
         await page.getByRole('tab',{name:'Components',exact:true}).waitFor();
         await page.getByRole('region',{name:'Component library'}).waitFor();
         assert.ok(await page.getByRole('button',{name:'Insert at cursor'}).isDisabled(),'Non-Blade files must not accept components');
-        await page.getByRole('button',{name:'Switch to example-energy-dashboard/full.blade.php',exact:true}).click();
+        await page.getByRole('button',{name:'Switch to energy-dashboard/full.blade.php',exact:true}).click();
         await page.getByRole('button',{name:'Insert at cursor'}).click();
         await page.getByRole('status').filter({hasText:'Inserted into full.blade.php'}).waitFor();
         await page.getByRole('button',{name:'Reset',exact:true}).click();
@@ -434,12 +464,12 @@ async function pluginGallery(browser){
         await page.keyboard.press('Escape');
         await page.getByRole('menu').waitFor({state:'hidden'});
         await page.keyboard.press('Control+p');
-        await page.getByRole('textbox',{name:'Find file',exact:true}).fill('example-energy-dashboard/settings.yml');
+        await page.getByRole('textbox',{name:'Find file',exact:true}).fill('energy-dashboard/settings.yml');
         await page.keyboard.press('Enter');
-        await page.locator('button[aria-current="page"][aria-label="Switch to example-energy-dashboard/settings.yml"]').waitFor();
+        await page.locator('button[aria-current="page"][aria-label="Switch to energy-dashboard/settings.yml"]').waitFor();
         await page.getByRole('dialog').waitFor({state:'hidden'});
         await page.keyboard.press('Alt+PageUp');
-        await page.locator('button[aria-current="page"][aria-label="Switch to example-energy-dashboard/full.blade.php"]').waitFor();
+        await page.locator('button[aria-current="page"][aria-label="Switch to energy-dashboard/full.blade.php"]').waitFor();
         const settingsButton=page.getByRole('navigation',{name:'Studio activity'}).getByRole('button',{name:'Studio settings',exact:true});
         await settingsButton.click();
         await page.getByRole('radio',{name:'Paper Light',exact:true}).check();

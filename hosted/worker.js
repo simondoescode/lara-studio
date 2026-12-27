@@ -9,7 +9,6 @@ import { commitFolder, readFolder } from './folders.js';
 const pluginRoot = '/app/plugins';
 const base = new URL('./', import.meta.url);
 let phpArchive;
-let starterFiles;
 let samplePhoto;
 let editorRuntime;
 let renderRuntime;
@@ -74,21 +73,16 @@ function snapshotPlugins(php, directory = pluginRoot) {
 
 async function getCurrent() {
     if (activeFolder) return folderCurrent;
-    const current = await storedOrStarters();
+    const current = await storedOrEmpty();
     movedExamples ??= restoreMovedExamples(current.files, readDrafts, { signal: AbortSignal.timeout(10000) }).catch(error => { console.error(error); return null; });
     const restored = await movedExamples;
     movedExamples = Promise.resolve(null);
     if (!restored) return current;
-    return await writeWorkspace(current.version, { ...restored, ...current.files }) ? readWorkspace() : storedOrStarters();
+    return await writeWorkspace(current.version, { ...restored, ...current.files }) ? readWorkspace() : storedOrEmpty();
 }
 
-async function storedOrStarters() {
-    const stored = await readWorkspace();
-    if (stored) return stored;
-    starterFiles ??= loadArchive('starters.zip').then(entries =>
-        Object.fromEntries(Object.entries(entries).map(([name, bytes]) => [name.slice('plugins/'.length), bytes])),
-    ).catch(error => { starterFiles = undefined; throw error; });
-    return { version: 0, files: await starterFiles };
+async function storedOrEmpty() {
+    return await readWorkspace() ?? { version: 0, files: {} };
 }
 
 function json(data, status = 200) {

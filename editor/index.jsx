@@ -353,7 +353,9 @@ function App() {
 
     function showChecklist(){
         setChecklist(old=>({done:old.done.length===checklistSteps.length?[]:old.done,hidden:false}));
-        closeWelcome();openSidebar('explorer');
+        closeWelcome();
+        // The checklist follows a plugin, so make one first in an empty workspace.
+        if(view)openSidebar('explorer');else manage('create');
     }
     function manage(mode, plugin, fixtureContent) {
         setOperation({ mode, plugin, fixtureContent });
@@ -459,7 +461,7 @@ function App() {
             {workspace && !view && <Stack className="empty-content" spacing={1.5} sx={{ alignItems: 'center' }}>
                 <Typography component="h2" variant="h6">No plugins yet</Typography>
                 {workspace.canManage
-                    ? <><Typography color="text.secondary">Create one from a starter, or bring one in.</Typography><Button variant="contained" onClick={() => setWelcome(true)}>Open start screen</Button></>
+                    ? <><Typography color="text.secondary">Import one from the gallery, or create your own.</Typography><Stack direction="row" useFlexGap spacing={1} sx={{flexWrap:'wrap',justifyContent:'center'}}>{canImport&&<Button variant="contained" onClick={openGallery}>Plugin gallery</Button>}<Button variant={canImport?'outlined':'contained'} onClick={() => setWelcome(true)}>Open start screen</Button></Stack></>
                     : <Typography color="text.secondary">The plugins folder needs to be writable to create a plugin.</Typography>}
             </Stack>}
             {view && <Box className={'preview-workspace focus-'+focus+' mobile-'+mobileView} style={{ '--editor-share': share + 'fr', '--preview-share': 100 - share + 'fr' }}>
@@ -476,7 +478,7 @@ function App() {
             {view&&<MobileNav active={mobileOpen?'files':mobileView} onChange={setMobileView} onFiles={()=>openSidebar('explorer')}/>}
             <StudioStatus view={view} model={model} report={sourceReport} online={online} isHosted={isHosted} folder={folder} version={version} tab={tab} onProblems={()=>openDeveloper('problems')}/>
         </Box>
-        {workspace&&!loading&&welcome&&<Welcome catalog={catalog} active={view?.plugin} sources={model.sources} single={Boolean(hosted?.activeFolder?.single)} onGallery={openGallery} onRepository={()=>openRepository()} onImport={openImport} onOpenFolder={()=>model.switchFolder(()=>hosted.openFolder())} onRecentFolder={entry=>model.switchFolder(()=>hosted.openFolder(entry))} onChecklist={showChecklist} canManage={workspace.canManage} isHosted={isHosted} onOpenPlugin={openPlugin} onImportExample={isHosted&&workspace.canManage?async key=>{const response=await fetch(new URL('examples/'+key+'.zip',window.location.href));if(!response.ok)throw new Error('Could not download the example recipe.');const file=new File([await response.blob()],key+'.zip',{type:'application/zip'});await model.importZip(file);}:undefined} onCreate={()=>{closeWelcome();manage('create');}} onClose={closeWelcome}/>}
+        {workspace&&!loading&&welcome&&<Welcome catalog={catalog} active={view?.plugin} sources={model.sources} single={Boolean(hosted?.activeFolder?.single)} onGallery={openGallery} onRepository={()=>openRepository()} onImport={openImport} onOpenFolder={()=>model.switchFolder(()=>hosted.openFolder())} onRecentFolder={entry=>model.switchFolder(()=>hosted.openFolder(entry))} onChecklist={showChecklist} canManage={workspace.canManage} isHosted={isHosted} onOpenPlugin={openPlugin} onBusy={setBusy} onGalleryPlugin={async(gallery,plugin)=>{finishImport(await model.importRepository(gallery,[plugin]));closeWelcome();}} onCreate={()=>{closeWelcome();manage('create');}} onClose={closeWelcome}/>}
         {workspace&&repository!==null&&(canImport?<OpenRepository key={repository} initial={repository} onFound={setFoundRepository} onBusy={setBusy} model={model} onImported={finishImport} onClose={()=>setRepository(null)}/>:null)}
         {gallery&&workspace&&canImport&&<Gallery onBusy={setBusy} model={model} catalog={catalog} onImported={finishImport} onClose={()=>setGallery(false)}/>}
         {importing&&<ImportDialog onBusy={setBusy} model={model} onImported={finishImport} onClose={()=>setImporting(false)}/>}

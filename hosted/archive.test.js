@@ -38,9 +38,9 @@ function assertRoundTrip(zip, directory, key) {
     return archive;
 }
 
-for (const key of ['example-daily-brief', 'example-energy-dashboard']) {
+for (const key of ['daily-brief', 'energy-dashboard']) {
     test('all saved states survive export and workspace import: ' + key, () => {
-        const plugins = join(root, 'plugins');
+        const plugins = join(root, 'tests', 'plugins');
         const directory = join(plugins, key);
         const state = readdirSync(join(directory, 'fixtures'))[0].replace(/\.json$/, '');
         const archive = assertRoundTrip(exportPlugin(plugins, key, state), directory, key);

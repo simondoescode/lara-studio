@@ -136,12 +136,7 @@ To test actual API data, select **Live requests** and enter your API URL and tes
 
 ## Plugin files
 
-| Folder | Sample data |
-| --- | --- |
-| `plugins/example-daily-brief/` | A busy and an empty agenda. |
-| `plugins/example-energy-dashboard/` | A week of energy use, and the same dashboard with missing data. |
-
-Family Calendar, Google Photos and Home Assistant are in the [plugin gallery](#plugin-gallery), with their [setup steps](https://github.com/simondoescode/lara-studio-plugins#setup).
+A new workspace is empty. Ready-made plugins and examples come from the [plugin gallery](#plugin-gallery), with [setup steps](https://github.com/simondoescode/lara-studio-plugins#setup) in its repository. When you run Studio from a checkout, your plugins live in `plugins/`.
 
 Each plugin has a `full.blade.php` and a `fixtures/` directory. Add `half_vertical.blade.php`, `half_horizontal.blade.php`, or `quadrant.blade.php` alongside it for a dedicated layout. The preview falls back to `full.blade.php` when a size-specific file is missing or empty. Templates receive the selected fixture as `$data`, the custom field defaults as `$config`, and the selected layout key as `$size`. Use plain Blade, HTML, and CSS in the preview. Check LaraPaper-specific components, polling, transforms, and the final rendering pipeline in LaraPaper.
 
@@ -165,7 +160,7 @@ Open the command palette with Ctrl/Command+K or the toolbar icon. Search workspa
 
 ## Release readiness
 
-The start screen opens on the first visit and can be reopened with the Help icon, the Workspace menu or the command palette. **Guide me through it** shows the first-plugin checklist. New browser workspaces include the Daily Brief and Energy Dashboard examples, each with two fixtures. Existing browser workspaces are not overwritten. See the [release checklist](release-checklist.md) before publishing a v1.0 tag. CI checks example renders and runs a hosted production smoke test.
+The start screen opens on the first visit and can be reopened with the Help icon, the Workspace menu or the command palette. **Guide me through it** shows the first-plugin checklist. New browser workspaces are empty, and the start screen suggests gallery plugins to import. Existing browser workspaces are not overwritten. See the [release checklist](release-checklist.md) before publishing a v1.0 tag. CI checks example renders and runs a hosted production smoke test.
 
 ### Stability and performance
 
